@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from 'react';
+import { DOMAINS, DOMAIN_NAME, MINUTES, PASS, TOTAL, buildExam, fmtTime, isRight, pickAnswer, scaled } from '../lib/exam.js';
+import Options from './Options.jsx';
+import AnswerPanel from './AnswerPanel.jsx';
+import QuestionNav from './QuestionNav.jsx';
+
+function Setup({ bank, vi, setVi, onStart }) {
+  return (
+    <div className="stack">
+      <div className="panel">
+        <h2>Thi thử như đề thật</h2>
+        <p className="muted">Mỗi lần thi, đề được bốc ngẫu nhiên từ {bank.length} câu trong ngân hàng và chia theo tỉ trọng từng domain như đề thật.</p>
+        <dl className="facts">
+          <div><dt>Số câu</dt><dd>{TOTAL}</dd></div>
+          <div><dt>Thời gian</dt><dd>{MINUTES} phút</dd></div>
+          <div><dt>Điểm đạt</dt><dd>{PASS}/1000</dd></div>
+        </dl>
+        <p className="small muted">Câu hỏi có thể có một hoặc nhiều đáp án và luôn ghi rõ cần chọn mấy. Nộp bài xong, bạn sẽ thấy điểm quy đổi và tỉ lệ đúng của từng domain.</p>
+      </div>
+      <div className="panel">
+        <h3>Phân bổ câu hỏi theo domain</h3>
+        <ul className="bars">
+          {DOMAINS.map(([id, name, w, n]) => (
+            <li key={id}>
+              <span>{name}</span>
+              <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${w * 2.5}%` }} /></span>
+              <span className="num">{n} câu · {w}%</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Phần xem lại sau khi nộp luôn có đáp án và giải thích tiếng Việt.</span></label>
+      <div><button className="btn primary lg" onClick={onStart}>Bắt đầu làm bài</button></div>
+    </div>
+  );
+}
+
+function Result({ qs, ans, left, onRestart }) {
+  const [onlyWrong, setOnlyWrong] = useState(false);
+  const ok = qs.filter((q) => isRight(q, ans[q.id])).length;
+  const score = scaled(ok, qs.length), pass = score >= PASS;
+  const shown = qs.map((q, n) => [q, n]).filter(([q]) => !onlyWrong || !isRight(q, ans[q.id]));
+  return (
+    <div className="stack">
+      <div className="panel score">
+        <p className={`big ${pass ? 'ok' : 'no'}`}>{score}<span className="muted">/1000</span></p>
+        <p className={`verdict ${pass ? 'ok' : 'no'}`}>{pass ? '✓ Đạt' : '✗ Chưa đạt'} <span className="muted">· cần {PASS} điểm để đạt</span></p>
+        <p className="muted small">Đúng {ok}/{qs.length} câu ({Math.round((ok / qs.length) * 100)}%), còn dư {fmtTime(left)}. Điểm này quy đổi tuyến tính nên chỉ để tham khảo; đề thật dùng thang điểm riêng.</p>
+      </div>
+      <div className="panel">
+        <h3>Kết quả theo domain</h3>
+        <ul className="bars">
+          {DOMAINS.map(([id, name]) => {
+            const g = qs.filter((q) => q.d === id), c = g.filter((q) => isRight(q, ans[q.id])).length, pct = Math.round((c / g.length) * 100);
+            return (
+              <li key={id}>
+                <span>{name}</span>
+                <span className="bar-track" aria-hidden="true"><span className={`bar-fill ${pct >= 70 ? '' : 'low'}`} style={{ width: `${pct}%` }} /></span>
+                <span className="num">{c}/{g.length} · {pct}%</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="row">
+        <button className="btn primary" onClick={onRestart}>Làm đề mới</button>
+        <button className="btn" aria-pressed={onlyWrong} onClick={() => setOnlyWrong((v) => !v)}>{onlyWrong ? 'Hiện tất cả câu' : 'Chỉ hiện câu sai'}</button>
+      </div>
+      {shown.length === 0 && <p className="panel">Bạn không sai câu nào.</p>}
+      {shown.map(([q, n]) => (
+        <article className="panel" key={q.id}>
+          <p className="meta"><span className="tag">Câu {n + 1}</span><span className="tag">{DOMAIN_NAME[q.d]}</span></p>
+          <p className="stem">{q.so}</p>
+          <Options q={q} picked={ans[q.id] || []} locked />
+          <AnswerPanel q={q} picked={ans[q.id] || []} right={isRight(q, ans[q.id])} />
+        </article>
+      ))}
+    </div>
+  );
+}
+
+export default function Exam({ bank }) {
+  const [phase, setPhase] = useState('setup'); // setup | run | result
+  const [vi, setVi] = useState(false);
+  const [qs, setQs] = useState([]);
+  const [i, setI] = useState(0);
+  const [ans, setAns] = useState({});
+  const [flag, setFlag] = useState(() => new Set());
+  const [left, setLeft] = useState(MINUTES * 60);
+  const deadline = useRef(0);
+
+  // Tính theo mốc thời gian thật: setInterval của tab nền bị trình duyệt làm chậm nên không thể đếm từng giây.
+  useEffect(() => {
+    if (phase !== 'run') return;
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      setLeft(s);
+      if (s === 0) setPhase('result');
+    };
+    const warn = (e) => e.preventDefault(); // tải lại trang giữa chừng sẽ mất cả bài
+    const id = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('beforeunload', warn);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('beforeunload', warn); };
+  }, [phase]);
+
+  const start = () => { deadline.current = Date.now() + MINUTES * 60000; setQs(buildExam(bank)); setI(0); setAns({}); setFlag(new Set()); setLeft(MINUTES * 60); setPhase('run'); };
+  if (phase === 'setup') return <Setup bank={bank} vi={vi} setVi={setVi} onStart={start} />;
+  if (phase === 'result') return <Result qs={qs} ans={ans} left={left} onRestart={() => setPhase('setup')} />;
+
+  const q = qs[i], picked = ans[q.id] || [];
+  const answered = qs.filter((x) => ans[x.id]?.length).length;
+  const toggle = (k) => setAns((a) => ({ ...a, [q.id]: pickAnswer(q, a[q.id] || [], k) }));
+  const submit = () => {
+    const un = qs.length - answered;
+    if (window.confirm(un ? `Còn ${un} câu chưa trả lời. Vẫn nộp bài?` : 'Nộp bài và xem kết quả?')) setPhase('result');
+  };
+  const flagged = new Set(qs.flatMap((x, n) => (flag.has(x.id) ? [n] : [])));
+  return (
+    <div className="split">
+      <div className="stack">
+        <div className="statusbar">
+          <span><b>Câu {i + 1}</b>/{qs.length}</span>
+          <progress max={qs.length} value={answered} aria-label={`Đã trả lời ${answered} trên ${qs.length} câu`} />
+          <span className={`timer ${left < 600 ? 'low' : ''}`} role="timer" aria-label="Thời gian còn lại">{fmtTime(left)}</span>
+        </div>
+        <article className="panel">
+          <p className="meta"><span className="tag">{DOMAIN_NAME[q.d]}</span><span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span></p>
+          <p className="stem">{q.so}</p>
+          {vi && <p className="muted">{q.s}</p>}
+          <Options q={q} picked={picked} vi={vi} onToggle={toggle} />
+        </article>
+        <div className="row">
+          <button className="btn" disabled={!i} onClick={() => setI(i - 1)}>← Câu trước</button>
+          <button className="btn" disabled={i >= qs.length - 1} onClick={() => setI(i + 1)}>Câu sau →</button>
+          <button className="btn" aria-pressed={flag.has(q.id)} onClick={() => setFlag((f) => { const n = new Set(f); n.has(q.id) ? n.delete(q.id) : n.add(q.id); return n; })}>{flag.has(q.id) ? '⚑ Bỏ đánh dấu' : '⚐ Đánh dấu xem lại'}</button>
+          <span className="grow" />
+          <button className="btn primary" onClick={submit}>Nộp bài</button>
+        </div>
+      </div>
+      <aside className="side">
+        <div className="panel">
+          <h3>Danh sách câu</h3>
+          <QuestionNav items={qs.map((x) => (ans[x.id]?.length ? 'done' : ''))} cur={i} onGo={setI} flags={flagged} legend="Ô xanh: đã trả lời. Gạch vàng: đã đánh dấu." />
+        </div>
+      </aside>
+    </div>
+  );
+}
