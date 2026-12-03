@@ -14,7 +14,23 @@ export const DOMAINS = [
   ['security-and-safety', 'Domain 7: Security and Safety', 8.1, 4],
   ['tools-and-mcp', 'Domain 8: Tools and MCPs', 10.6, 6],
 ];
-export const DOMAIN_NAME = Object.fromEntries(DOMAINS.map(([id, name]) => [id, name]));
+
+// ISTQB CTFL v4.0: 40 câu, 60 phút, đậu khi đúng từ 65% (26/40); số câu mỗi chương theo đề mẫu chính thức.
+const ISTQB_DOMAINS = [
+  ['fundamentals', 'Chương 1: Fundamentals of Testing', 20, 8],
+  ['lifecycle', 'Chương 2: Testing Throughout the SDLC', 15, 6],
+  ['static', 'Chương 3: Static Testing', 10, 4],
+  ['techniques', 'Chương 4: Test Analysis and Design', 27.5, 11],
+  ['management', 'Chương 5: Managing the Test Activities', 22.5, 9],
+  ['tools', 'Chương 6: Test Tools', 5, 2],
+];
+
+// score: điểm hiển thị trên thang max. CCDF quy đổi tuyến tính 100–1000; ISTQB chấm theo % số câu đúng.
+export const CERTS = {
+  ccdf: { id: 'ccdf', short: 'CCDF', name: 'Claude Certified Developer – Foundations', domains: DOMAINS, total: TOTAL, minutes: MINUTES, pass: PASS, max: 1000, score: (r, t) => Math.round(100 + 900 * (r / t)), vi: true, vocab: true },
+  istqb: { id: 'istqb', short: 'ISTQB CTFL', name: 'ISTQB Certified Tester Foundation Level v4.0', domains: ISTQB_DOMAINS, total: 40, minutes: 60, pass: 65, max: 100, score: (r, t) => Math.round((100 * r) / t), vi: false, vocab: false },
+};
+for (const c of Object.values(CERTS)) c.domainName = Object.fromEntries(c.domains.map(([id, name]) => [id, name]));
 
 export const shuffle = (a) => {
   a = a.slice();
@@ -25,8 +41,8 @@ export const shuffle = (a) => {
   return a;
 };
 
-export const buildExam = (bank) =>
-  shuffle(DOMAINS.flatMap(([id, , , n]) => shuffle(bank.filter((q) => q.d === id)).slice(0, n)));
+export const buildExam = (bank, domains = DOMAINS) =>
+  shuffle(domains.flatMap(([id, , , n]) => shuffle(bank.filter((q) => q.d === id)).slice(0, n)));
 
 // Chọn đáp án k: câu 1 đáp án thì thay; nhiều đáp án thì bật/tắt, không vượt quá số đề yêu cầu.
 export const pickAnswer = (q, cur, k) =>

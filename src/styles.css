@@ -61,7 +61,7 @@ progress{width:100%;height:8px;accent-color:var(--brand)}
 .meta{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap;margin-bottom:var(--s3)}
 .tag{font-size:.78rem;font-weight:600;padding:2px var(--s2);border-radius:99px;background:var(--brand-soft);color:var(--brand)}
 .hint{font-size:.85rem;font-weight:700;color:var(--warn);background:var(--warn-soft);padding:2px var(--s2);border-radius:var(--r1)}
-.stem{font-size:1.08rem;margin-bottom:var(--s4)}
+.stem{font-size:1.08rem;margin-bottom:var(--s4);white-space:pre-line}
 .opts{display:grid;gap:var(--s2);margin:var(--s3) 0}
 .opt{display:flex;gap:var(--s3);align-items:flex-start;padding:var(--s3) var(--s4);border:1px solid var(--line-2);border-radius:var(--r2);cursor:pointer;background:var(--surface);text-align:left;font:inherit;color:inherit;width:100%}
 .opt:hover:not(.lock):not(:disabled){border-color:var(--brand)}
@@ -187,3 +187,5 @@ kbd{font:600 .75rem var(--mono);padding:1px 6px;border:1px solid var(--line-2);b
 .flip .back .meaning span{font-size:1.15rem;color:var(--ink-2)}
 .flip .back .row{margin-top:auto;padding-top:var(--s4)}
 .flip .back details{margin:0 0 var(--s3)}
+
+.certs{display:flex;gap:var(--s1)}.certs .btn{padding:var(--s1) var(--s3);font-size:.875rem}

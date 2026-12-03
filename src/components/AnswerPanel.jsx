@@ -8,16 +8,21 @@ export default function AnswerPanel({ q, picked, right }) {
         <span aria-hidden="true">{right ? '✓' : '✗'}</span> {right ? 'Đúng' : picked.length ? 'Sai' : 'Bỏ trống'}
         <span className="muted"> · Đáp án đúng: <b>{q.a.join(', ')}</b>{picked.length > 0 && <> · Bạn chọn: {picked.join(', ')}</>}</span>
       </p>
-      <div className="callout">
-        <b>Đáp án đúng (tiếng Việt)</b>
-        {q.a.map((k) => <div key={k}>{k}. {q.o[k]}</div>)}
-      </div>
-      <p className="callout"><b>{q.t}</b><br /><Md text={q.mn} /></p>
-      <details>
-        <summary>Xem đề và các đáp án bằng tiếng Việt</summary>
-        <p>{q.s}</p>
-        {Object.keys(q.o).map((k) => <div key={k}>{k}. {q.o[k]}</div>)}
-      </details>
+      {q.o && (
+        <div className="callout">
+          <b>Đáp án đúng (tiếng Việt)</b>
+          {q.a.map((k) => <div key={k}>{k}. {q.o[k]}</div>)}
+        </div>
+      )}
+      {q.mn && <p className="callout">{q.t && <><b>{q.t}</b><br /></>}<Md text={q.mn} /></p>}
+      {q.o && (
+        <details>
+          <summary>Xem đề và các đáp án bằng tiếng Việt</summary>
+          <p>{q.s}</p>
+          {Object.keys(q.o).map((k) => <div key={k}>{k}. {q.o[k]}</div>)}
+        </details>
+      )}
+      {q.lo && <p className="small muted">Learning objective {q.lo} · {q.k}</p>}
     </div>
   );
 }

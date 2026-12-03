@@ -1,26 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { DOMAINS, DOMAIN_NAME, MINUTES, PASS, TOTAL, buildExam, fmtTime, isRight, pickAnswer, scaled } from '../lib/exam.js';
+import { buildExam, fmtTime, isRight, pickAnswer } from '../lib/exam.js';
 import Options from './Options.jsx';
 import AnswerPanel from './AnswerPanel.jsx';
 import QuestionNav from './QuestionNav.jsx';
 
-function Setup({ bank, vi, setVi, onStart }) {
+function Setup({ cert, bank, vi, setVi, onStart }) {
+  const { total, minutes, pass, max, domains } = cert;
   return (
     <div className="stack">
       <div className="panel">
         <h2>Thi thử như đề thật</h2>
-        <p className="muted">Mỗi lần thi, đề được bốc ngẫu nhiên từ {bank.length} câu trong ngân hàng và chia theo tỉ trọng từng domain như đề thật.</p>
+        <p className="muted">Mỗi lần thi, đề được bốc ngẫu nhiên từ {bank.length} câu trong ngân hàng và chia theo tỉ trọng từng {cert.vi ? 'domain' : 'chương'} như đề thật.</p>
         <dl className="facts">
-          <div><dt>Số câu</dt><dd>{TOTAL}</dd></div>
-          <div><dt>Thời gian</dt><dd>{MINUTES} phút</dd></div>
-          <div><dt>Điểm đạt</dt><dd>{PASS}/1000</dd></div>
+          <div><dt>Số câu</dt><dd>{total}</dd></div>
+          <div><dt>Thời gian</dt><dd>{minutes} phút</dd></div>
+          <div><dt>Điểm đạt</dt><dd>{pass}/{max}</dd></div>
         </dl>
-        <p className="small muted">Câu hỏi có thể có một hoặc nhiều đáp án và luôn ghi rõ cần chọn mấy. Nộp bài xong, bạn sẽ thấy điểm quy đổi và tỉ lệ đúng của từng domain.</p>
+        <p className="small muted">Câu hỏi có thể có một hoặc nhiều đáp án và luôn ghi rõ cần chọn mấy. Nộp bài xong, bạn sẽ thấy điểm và tỉ lệ đúng của từng {cert.vi ? 'domain' : 'chương'}.</p>
       </div>
       <div className="panel">
-        <h3>Phân bổ câu hỏi theo domain</h3>
+        <h3>Phân bổ câu hỏi theo {cert.vi ? 'domain' : 'chương'}</h3>
         <ul className="bars">
-          {DOMAINS.map(([id, name, w, n]) => (
+          {domains.map(([id, name, w, n]) => (
             <li key={id}>
               <span>{name}</span>
               <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${w * 2.5}%` }} /></span>
@@ -29,29 +30,34 @@ function Setup({ bank, vi, setVi, onStart }) {
           ))}
         </ul>
       </div>
-      <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Phần xem lại sau khi nộp luôn có đáp án và giải thích tiếng Việt.</span></label>
+      {cert.vi ? (
+        <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Phần xem lại sau khi nộp luôn có đáp án và giải thích tiếng Việt.</span></label>
+      ) : (
+        <p className="panel small muted">Câu hỏi lấy từ 4 đề mẫu chính thức (A–D) của ISTQB, giữ nguyên tiếng Anh như đề thật. Đã bỏ các câu cần hình vẽ hoặc bảng quyết định vì không trích được từ PDF. © ISTQB®, dùng cho mục đích học tập phi thương mại.</p>
+      )}
       <div><button className="btn primary lg" onClick={onStart}>Bắt đầu làm bài</button></div>
     </div>
   );
 }
 
-function Result({ qs, ans, left, onRestart }) {
+function Result({ cert, qs, ans, left, onRestart }) {
+  const { pass: PASS, max, domains, domainName } = cert;
   const [onlyWrong, setOnlyWrong] = useState(false);
   const ok = qs.filter((q) => isRight(q, ans[q.id])).length;
-  const score = scaled(ok, qs.length), pass = score >= PASS;
+  const score = cert.score(ok, qs.length), pass = score >= PASS;
   const shown = qs.map((q, n) => [q, n]).filter(([q]) => !onlyWrong || !isRight(q, ans[q.id]));
   return (
     <div className="stack">
       <div className="panel score">
-        <p className={`big ${pass ? 'ok' : 'no'}`}>{score}<span className="muted">/1000</span></p>
+        <p className={`big ${pass ? 'ok' : 'no'}`}>{score}<span className="muted">/{max}</span></p>
         <p className={`verdict ${pass ? 'ok' : 'no'}`}>{pass ? '✓ Đạt' : '✗ Chưa đạt'} <span className="muted">· cần {PASS} điểm để đạt</span></p>
-        <p className="muted small">Đúng {ok}/{qs.length} câu ({Math.round((ok / qs.length) * 100)}%), còn dư {fmtTime(left)}. Điểm này quy đổi tuyến tính nên chỉ để tham khảo; đề thật dùng thang điểm riêng.</p>
+        <p className="muted small">Đúng {ok}/{qs.length} câu ({Math.round((ok / qs.length) * 100)}%), còn dư {fmtTime(left)}.{cert.max === 1000 && ' Điểm này quy đổi tuyến tính nên chỉ để tham khảo; đề thật dùng thang điểm riêng.'}</p>
       </div>
       <div className="panel">
-        <h3>Kết quả theo domain</h3>
+        <h3>Kết quả theo {cert.vi ? 'domain' : 'chương'}</h3>
         <ul className="bars">
-          {DOMAINS.map(([id, name]) => {
-            const g = qs.filter((q) => q.d === id), c = g.filter((q) => isRight(q, ans[q.id])).length, pct = Math.round((c / g.length) * 100);
+          {domains.map(([id, name]) => {
+            const g = qs.filter((q) => q.d === id), c = g.filter((q) => isRight(q, ans[q.id])).length, pct = g.length ? Math.round((c / g.length) * 100) : 0;
             return (
               <li key={id}>
                 <span>{name}</span>
@@ -69,7 +75,7 @@ function Result({ qs, ans, left, onRestart }) {
       {shown.length === 0 && <p className="panel">Bạn không sai câu nào.</p>}
       {shown.map(([q, n]) => (
         <article className="panel" key={q.id}>
-          <p className="meta"><span className="tag">Câu {n + 1}</span><span className="tag">{DOMAIN_NAME[q.d]}</span></p>
+          <p className="meta"><span className="tag">Câu {n + 1}</span><span className="tag">{domainName[q.d]}</span></p>
           <p className="stem">{q.so}</p>
           <Options q={q} picked={ans[q.id] || []} locked />
           <AnswerPanel q={q} picked={ans[q.id] || []} right={isRight(q, ans[q.id])} />
@@ -79,14 +85,15 @@ function Result({ qs, ans, left, onRestart }) {
   );
 }
 
-export default function Exam({ bank }) {
+export default function Exam({ cert, bank }) {
+  const { minutes, domainName } = cert;
   const [phase, setPhase] = useState('setup'); // setup | run | result
   const [vi, setVi] = useState(false);
   const [qs, setQs] = useState([]);
   const [i, setI] = useState(0);
   const [ans, setAns] = useState({});
   const [flag, setFlag] = useState(() => new Set());
-  const [left, setLeft] = useState(MINUTES * 60);
+  const [left, setLeft] = useState(minutes * 60);
   const deadline = useRef(0);
 
   // Tính theo mốc thời gian thật: setInterval của tab nền bị trình duyệt làm chậm nên không thể đếm từng giây.
@@ -104,9 +111,9 @@ export default function Exam({ bank }) {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('beforeunload', warn); };
   }, [phase]);
 
-  const start = () => { deadline.current = Date.now() + MINUTES * 60000; setQs(buildExam(bank)); setI(0); setAns({}); setFlag(new Set()); setLeft(MINUTES * 60); setPhase('run'); };
-  if (phase === 'setup') return <Setup bank={bank} vi={vi} setVi={setVi} onStart={start} />;
-  if (phase === 'result') return <Result qs={qs} ans={ans} left={left} onRestart={() => setPhase('setup')} />;
+  const start = () => { deadline.current = Date.now() + minutes * 60000; setQs(buildExam(bank, cert.domains)); setI(0); setAns({}); setFlag(new Set()); setLeft(minutes * 60); setPhase('run'); };
+  if (phase === 'setup') return <Setup cert={cert} bank={bank} vi={vi} setVi={setVi} onStart={start} />;
+  if (phase === 'result') return <Result cert={cert} qs={qs} ans={ans} left={left} onRestart={() => setPhase('setup')} />;
 
   const q = qs[i], picked = ans[q.id] || [];
   const answered = qs.filter((x) => ans[x.id]?.length).length;
@@ -125,9 +132,9 @@ export default function Exam({ bank }) {
           <span className={`timer ${left < 600 ? 'low' : ''}`} role="timer" aria-label="Thời gian còn lại">{fmtTime(left)}</span>
         </div>
         <article className="panel">
-          <p className="meta"><span className="tag">{DOMAIN_NAME[q.d]}</span><span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span></p>
+          <p className="meta"><span className="tag">{domainName[q.d]}</span><span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span></p>
           <p className="stem">{q.so}</p>
-          {vi && <p className="muted">{q.s}</p>}
+          {vi && q.s && <p className="muted">{q.s}</p>}
           <Options q={q} picked={picked} vi={vi} onToggle={toggle} />
         </article>
         <div className="row">

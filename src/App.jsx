@@ -2,45 +2,60 @@ import { useEffect, useState } from 'react';
 import Exam from './components/Exam.jsx';
 import Study from './components/Study.jsx';
 import Flashcards from './components/Flashcards.jsx';
+import { CERTS } from './lib/exam.js';
 
 const TABS = [
   ['exam', 'Thi thử'],
   ['study', 'Ôn thi'],
   ['vocab', 'Từ vựng'],
 ];
+const tabsOf = (c) => TABS.filter(([id]) => id !== 'vocab' || c.vocab); // từ vựng chỉ có cho CCDF
 
 export default function App() {
   // Dữ liệu nạp sau khi trang hiện ra để gói JS đầu tiên nhẹ hơn.
   const [data, setData] = useState(null);
   useEffect(() => {
-    Promise.all([import('./data/questions.json'), import('./data/vocab.json')]).then(([q, v]) => setData({ questions: q.default, vocab: v.default }));
+    Promise.all([import('./data/questions.json'), import('./data/vocab.json'), import('./data/istqb.json')]).then(([q, v, i]) => setData({ questions: q.default, vocab: v.default, istqb: i.default }));
   }, []);
-  // Tab lấy từ #hash để có thể mở thẳng /#vocab
-  const [tab, setTabState] = useState(() => (TABS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'exam'));
-  const setTab = (id) => { setTabState(id); history.replaceState(null, '', `#${id}`); };
+  // Chứng chỉ và tab lấy từ #hash để mở thẳng /#vocab hoặc /#istqb/study (CCDF là mặc định, không có tiền tố)
+  const [certId, tab0] = (() => { const [a, b] = location.hash.slice(1).split('/'); return b ? [a, b] : ['ccdf', a]; })();
+  const [state, setState] = useState(() => {
+    const c = CERTS[certId] ? certId : 'ccdf';
+    return { cert: c, tab: tabsOf(CERTS[c]).some(([id]) => id === tab0) ? tab0 : 'exam' };
+  });
+  const cert = CERTS[state.cert], tab = state.tab;
+  const go = (c, t) => { setState({ cert: c, tab: t }); history.replaceState(null, '', c === 'ccdf' ? `#${t}` : `#${c}/${t}`); };
+  const setTab = (id) => go(state.cert, id);
   return (
     <>
       <header className="top">
         <div className="top-in">
           <div className="brand">
             <span className="logo" aria-hidden="true">CC</span>
-            <div><b>CCDF Prep</b><span className="muted small sub"> Claude Certified Developer – Foundations</span></div>
+            <div><b>{cert.short} Prep</b><span className="muted small sub"> {cert.name}</span></div>
+          </div>
+          <div className="certs" role="group" aria-label="Chứng chỉ">
+            {Object.values(CERTS).map((c) => (
+              <button key={c.id} className="btn" aria-pressed={state.cert === c.id} onClick={() => go(c.id, tabsOf(c).some(([id]) => id === tab) ? tab : 'exam')}>{c.short}</button>
+            ))}
           </div>
           <nav className="tabs" aria-label="Chế độ học">
-            {TABS.map(([id, label]) => (
+            {tabsOf(cert).map(([id, label]) => (
               <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
             ))}
           </nav>
         </div>
       </header>
       <main className="shell">
-        {/* Giữ cả ba tab mounted để không mất bài đang làm khi chuyển tab */}
+        {/* Giữ mọi tab của mọi chứng chỉ mounted để không mất bài đang làm khi chuyển tab */}
         {!data && <p className="muted" role="status">Đang tải ngân hàng câu hỏi…</p>}
         {data && (
           <>
-            <section hidden={tab !== 'exam'} aria-label="Thi thử"><Exam bank={data.questions} /></section>
-            <section hidden={tab !== 'study'} aria-label="Ôn thi"><Study bank={data.questions} /></section>
-            <section hidden={tab !== 'vocab'} aria-label="Từ vựng"><Flashcards vocab={data.vocab} active={tab === 'vocab'} /></section>
+            <section hidden={cert.id !== 'ccdf' || tab !== 'exam'} aria-label="Thi thử"><Exam cert={CERTS.ccdf} bank={data.questions} /></section>
+            <section hidden={cert.id !== 'ccdf' || tab !== 'study'} aria-label="Ôn thi"><Study cert={CERTS.ccdf} bank={data.questions} /></section>
+            <section hidden={cert.id !== 'ccdf' || tab !== 'vocab'} aria-label="Từ vựng"><Flashcards vocab={data.vocab} active={cert.id === 'ccdf' && tab === 'vocab'} /></section>
+            <section hidden={cert.id !== 'istqb' || tab !== 'exam'} aria-label="ISTQB Thi thử"><Exam cert={CERTS.istqb} bank={data.istqb} /></section>
+            <section hidden={cert.id !== 'istqb' || tab !== 'study'} aria-label="ISTQB Ôn thi"><Study cert={CERTS.istqb} bank={data.istqb} /></section>
           </>
         )}
       </main>

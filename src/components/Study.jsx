@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { DOMAIN_NAME, isRight, pickAnswer, shuffle } from '../lib/exam.js';
+import { isRight, pickAnswer, shuffle } from '../lib/exam.js';
 import Options from './Options.jsx';
 import AnswerPanel from './AnswerPanel.jsx';
 import QuestionNav from './QuestionNav.jsx';
 
-export default function Study({ bank }) {
+export default function Study({ cert, bank }) {
+  const DOMAIN_NAME = cert.domainName;
   const [cfg, setCfg] = useState({ dom: '', multi: false, shuffle: true, vi: false });
   const [run, setRun] = useState(null); // {qs, i, pick, done}
 
@@ -15,7 +16,7 @@ export default function Study({ bank }) {
           <h2>Ôn thi, có đáp án ngay</h2>
           <p className="muted">{bank.length} câu. Câu một đáp án: chọn xong là thấy ngay đáp án đúng và lời giải thích. Câu nhiều đáp án: chọn đủ số đáp án rồi bấm "Kiểm tra đáp án".</p>
           <div className="form">
-            <label>Domain
+            <label>{cert.vi ? 'Domain' : 'Chương'}
               <select value={cfg.dom} onChange={(e) => setCfg({ ...cfg, dom: e.target.value })}>
                 <option value="">Tất cả ({bank.length})</option>
                 {Object.entries(DOMAIN_NAME).map(([k, v]) => <option key={k} value={k}>{v} ({bank.filter((q) => q.d === k).length})</option>)}
@@ -23,7 +24,7 @@ export default function Study({ bank }) {
             </label>
             <label className="check"><input type="checkbox" checked={cfg.multi} onChange={(e) => setCfg({ ...cfg, multi: e.target.checked })} /> Chỉ câu nhiều đáp án ({bank.filter((q) => q.m > 1).length})</label>
             <label className="check"><input type="checkbox" checked={cfg.shuffle} onChange={(e) => setCfg({ ...cfg, shuffle: e.target.checked })} /> Xáo trộn thứ tự câu</label>
-            <label className="check"><input type="checkbox" checked={cfg.vi} onChange={(e) => setCfg({ ...cfg, vi: e.target.checked })} /> Hiện đề bằng tiếng Việt khi làm <span className="muted small">Đáp án và giải thích luôn có tiếng Việt.</span></label>
+            {cert.vi && <label className="check"><input type="checkbox" checked={cfg.vi} onChange={(e) => setCfg({ ...cfg, vi: e.target.checked })} /> Hiện đề bằng tiếng Việt khi làm <span className="muted small">Đáp án và giải thích luôn có tiếng Việt.</span></label>}
           </div>
           <button className="btn primary lg" onClick={() => {
             const qs = bank.filter((q) => (!cfg.dom || q.d === cfg.dom) && (!cfg.multi || q.m > 1));

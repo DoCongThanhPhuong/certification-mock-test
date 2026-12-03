@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { DOMAINS, TOTAL, buildExam, isRight, pickAnswer, scaled } from '../src/lib/exam.js';
+import { CERTS, DOMAINS, TOTAL, buildExam, isRight, pickAnswer, scaled } from '../src/lib/exam.js';
 import questions from '../src/data/questions.json';
+import istqb from '../src/data/istqb.json';
 import vocab from '../src/data/vocab.json';
 import { makeChoices, shortMeaning } from '../src/lib/vocab.js';
 
@@ -11,6 +12,28 @@ describe('blueprint', () => {
     const exam = buildExam(questions);
     expect(exam).toHaveLength(TOTAL);
     expect(new Set(exam.map((q) => q.id)).size).toBe(TOTAL);
+  });
+});
+
+describe('ISTQB CTFL', () => {
+  const c = CERTS.istqb;
+  it('đủ 40 câu, mỗi chương đủ câu trong bank, đề dựng ra không trùng câu', () => {
+    expect(c.domains.reduce((s, d) => s + d[3], 0)).toBe(c.total);
+    for (const [id, , , n] of c.domains) expect(istqb.filter((q) => q.d === id).length).toBeGreaterThanOrEqual(n);
+    const exam = buildExam(istqb, c.domains);
+    expect(exam).toHaveLength(40);
+    expect(new Set(exam.map((q) => q.id)).size).toBe(40);
+  });
+  it('mọi câu hợp lệ: số đáp án đúng khớp m và nằm trong các lựa chọn', () => {
+    for (const q of istqb) {
+      expect(q.a, q.id).toHaveLength(q.m);
+      expect(Object.keys(q.oo).length, q.id).toBeGreaterThanOrEqual(4);
+      for (const k of q.a) expect(q.oo[k], q.id).toBeTruthy();
+    }
+  });
+  it('chấm theo % và đậu từ 65%', () => {
+    expect(c.score(26, 40)).toBeGreaterThanOrEqual(c.pass);
+    expect(c.score(25, 40)).toBeLessThan(c.pass);
   });
 });
 

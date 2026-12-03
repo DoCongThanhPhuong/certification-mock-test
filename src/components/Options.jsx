@@ -14,7 +14,7 @@ export default function Options({ q, picked, locked, vi, onToggle }) {
           <span className="badge" aria-hidden="true">{k}</span>
           <span className="opt-body">
             {O[k]}
-            {vi && !locked && <span className="why">{q.o[k]}</span>}
+            {vi && !locked && q.o && <span className="why">{q.o[k]}</span>}
             {locked && state(k) === 'ok' && <span className="sr"> (đáp án đúng)</span>}
             {locked && state(k) === 'no' && <span className="sr"> (bạn chọn, sai)</span>}
             {locked && why(k) && <span className="why"><Md text={why(k)} /></span>}

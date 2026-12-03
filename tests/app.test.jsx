@@ -7,9 +7,10 @@ import Flashcards from '../src/components/Flashcards.jsx';
 import App from '../src/App.jsx';
 import questions from '../src/data/questions.json';
 import vocab from '../src/data/vocab.json';
+import { CERTS } from '../src/lib/exam.js';
 import { shortMeaning } from '../src/lib/vocab.js';
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); history.replaceState(null, '', '#'); });
 afterEach(cleanup);
 
 describe('Ôn thi', () => {
@@ -17,7 +18,7 @@ describe('Ôn thi', () => {
     const bank = questions.filter((q) => q.m === 1).slice(0, 1);
     const q = bank[0];
     const u = userEvent.setup();
-    render(<Study bank={bank} />);
+    render(<Study cert={CERTS.ccdf} bank={bank} />);
     await u.click(screen.getByText('Bắt đầu ôn'));
     expect(screen.queryByText(/Đáp án đúng:/)).toBeNull();
     await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
@@ -29,7 +30,7 @@ describe('Ôn thi', () => {
     const bank = questions.filter((q) => q.m > 1).slice(0, 1);
     const q = bank[0];
     const u = userEvent.setup();
-    render(<Study bank={bank} />);
+    render(<Study cert={CERTS.ccdf} bank={bank} />);
     await u.click(screen.getByText('Bắt đầu ôn'));
     const check = screen.getByText('Kiểm tra đáp án');
     expect(check.disabled).toBe(true);
@@ -99,6 +100,24 @@ describe('Thi thử', () => {
     await u.click(within(exam).getByText('Nộp bài'));
     expect(within(exam).getByText(/Chưa đạt/)).toBeTruthy();
     expect(within(exam).getAllByText(/Đáp án đúng:/).length).toBe(53);
+  });
+});
+
+describe('ISTQB', () => {
+  it('chuyển sang ISTQB: có 40 câu, ẩn tab Từ vựng, nộp bài ra kết quả', async () => {
+    const u = userEvent.setup();
+    window.confirm = () => true;
+    render(<App />);
+    await screen.findByLabelText('Thi thử', { selector: 'section' });
+    await u.click(screen.getByRole('button', { name: 'ISTQB CTFL' }));
+    expect(screen.queryByRole('button', { name: 'Từ vựng' })).toBeNull();
+    const exam = screen.getByLabelText('ISTQB Thi thử', { selector: 'section' });
+    await u.click(within(exam).getByText('Bắt đầu làm bài'));
+    expect(within(exam).getByLabelText(/Đã trả lời 0 trên 40 câu/)).toBeTruthy();
+    expect(within(exam).getByRole('timer').textContent).toBe('60:00');
+    await u.click(within(exam).getByText('Nộp bài'));
+    expect(within(exam).getByText(/Chưa đạt/)).toBeTruthy();
+    expect(within(exam).getAllByText(/Đáp án đúng:/).length).toBe(40);
   });
 });
 
