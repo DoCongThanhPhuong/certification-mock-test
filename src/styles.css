@@ -188,4 +188,41 @@ kbd{font:600 .75rem var(--mono);padding:1px 6px;border:1px solid var(--line-2);b
 .flip .back .row{margin-top:auto;padding-top:var(--s4)}
 .flip .back details{margin:0 0 var(--s3)}
 
-.certs{display:flex;gap:var(--s1)}.certs .btn{padding:var(--s1) var(--s3);font-size:.875rem}
+
+/* ===== Thiết kế lại: điều hướng hai tầng, sửa tràn ngang trên điện thoại, vùng chạm ===== */
+/* Tầng 1 (chứng chỉ) là nút chọn dạng phân đoạn; tầng 2 (chế độ học) là thanh tab gạch chân nằm hàng riêng. */
+.top-in{padding-top:var(--s2);row-gap:0;min-height:0}
+.brand{margin-right:auto;min-width:0;padding:var(--s2) 0}
+.brand>div{display:grid;line-height:1.25;min-width:0}
+.brand-t{font-size:1rem;margin:0;letter-spacing:-.01em}
+.sub{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.certs{display:inline-flex;padding:3px;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r2)}
+.certs .btn{min-height:36px;padding:0 var(--s4);border:0;background:none;color:var(--ink-2);font-size:.875rem;border-radius:var(--r1)}
+.certs .btn:hover:not(:disabled){background:var(--line)}
+.certs .btn[aria-pressed=true]{background:var(--brand);color:var(--brand-ink)}
+.tabs{flex-basis:100%;order:3;gap:var(--s2);margin:0 calc(var(--s2) * -1)}
+.tab{min-height:44px;padding:var(--s2) var(--s4)}
+@media(max-width:640px){.tabs{margin:0}.tab{padding:var(--s2)}.sub{display:block}.certs .btn{padding:0 var(--s3)}}
+
+/* Không để nội dung dài (tiếng Anh, code, log) làm tràn khung */
+.panel,.opt-body,.stem{overflow-wrap:anywhere}
+.form{grid-template-columns:minmax(0,1fr)}
+.check{flex-wrap:wrap}
+.check>.small{flex-basis:100%;padding-left:calc(18px + var(--s2));margin-top:calc(var(--s1) * -1)}
+
+/* Thi thử: ô số liệu tự xuống dòng thay vì tràn; thanh domain cân đối nhãn và thanh */
+.facts{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.facts dd{font-size:clamp(1.05rem,4.5vw,1.4rem)}
+.bars li{grid-template-columns:minmax(0,3fr) minmax(0,2fr) 100px}
+.cta{margin-top:var(--s2)}
+@media(max-width:640px){.cta{position:sticky;bottom:0;z-index:4;padding:var(--s3) 0;background:linear-gradient(transparent,var(--bg) 35%)}.cta .btn{width:100%}}
+
+/* Thứ bậc: tiêu đề trang, thẻ meta */
+h2{font-size:1.35rem}
+.panel>h2+.muted{max-width:62ch}
+.statusbar{top:calc(var(--s2) + 112px)}
+@media(max-width:640px){.statusbar{top:104px}}
+.top{box-shadow:0 1px 0 var(--line)}
+select{width:100%;min-width:0}
+.bars .num{white-space:nowrap}
+@media(max-width:560px){.bars li{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1)}.bars li>:first-child{grid-column:1/-1}.bars li>.bar-track{grid-column:1}.bars li>.num{grid-column:2}}

@@ -26,15 +26,16 @@ export default function App() {
   const cert = CERTS[state.cert], tab = state.tab;
   const go = (c, t) => { setState({ cert: c, tab: t }); history.replaceState(null, '', c === 'ccdf' ? `#${t}` : `#${c}/${t}`); };
   const setTab = (id) => go(state.cert, id);
+  useEffect(() => { document.title = `Ôn thi ${cert.short}`; }, [cert]);
   return (
     <>
       <header className="top">
         <div className="top-in">
           <div className="brand">
-            <span className="logo" aria-hidden="true">CC</span>
-            <div><b>{cert.short} Prep</b><span className="muted small sub"> {cert.name}</span></div>
+            <span className="logo" aria-hidden="true">{cert.id === 'ccdf' ? 'CC' : 'IQ'}</span>
+            <div><h1 className="brand-t">{cert.short} Prep</h1><span className="muted small sub">{cert.name}</span></div>
           </div>
-          <div className="certs" role="group" aria-label="Chứng chỉ">
+          <div className="certs" role="group" aria-label="Chọn chứng chỉ">
             {Object.values(CERTS).map((c) => (
               <button key={c.id} className="btn" aria-pressed={state.cert === c.id} onClick={() => go(c.id, tabsOf(c).some(([id]) => id === tab) ? tab : 'exam')}>{c.short}</button>
             ))}

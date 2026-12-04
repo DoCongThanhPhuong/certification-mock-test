@@ -35,7 +35,7 @@ function Setup({ cert, bank, vi, setVi, onStart }) {
       ) : (
         <p className="panel small muted">Câu hỏi lấy từ 4 đề mẫu chính thức (A–D) của ISTQB, giữ nguyên tiếng Anh như đề thật. Đã bỏ các câu cần hình vẽ hoặc bảng quyết định vì không trích được từ PDF. © ISTQB®, dùng cho mục đích học tập phi thương mại.</p>
       )}
-      <div><button className="btn primary lg" onClick={onStart}>Bắt đầu làm bài</button></div>
+      <div className="cta"><button className="btn primary lg" onClick={onStart}>Bắt đầu làm bài</button></div>
     </div>
   );
 }
