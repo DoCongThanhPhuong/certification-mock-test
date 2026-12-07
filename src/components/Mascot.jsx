@@ -72,7 +72,7 @@ export default function Mascot({ mood = 'study', seq = 0 }) {
           onClick={() => setHidden(false)}
           aria-label="Hiện Bubu & Dudu"
         >
-          <img src={src} alt="" width="28" height="28" aria-hidden="true" />
+          <img src={src} alt="" width="36" height="36" aria-hidden="true" />
           <span>Bubu &amp; Dudu</span>
         </button>
       </div>
@@ -100,7 +100,7 @@ export default function Mascot({ mood = 'study', seq = 0 }) {
         aria-label="Đổi lời cổ vũ của Bubu & Dudu"
         title="Bấm để đổi lời cổ vũ"
       >
-        <img src={src} alt={current.label} width="76" height="76" />
+        <img src={src} alt={current.label} width="144" height="144" />
       </button>
     </aside>
   );
