@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildExam, fmtTime, isRight, pickAnswer } from '../lib/exam.js';
 import { useVi } from '../lib/useVi.js';
-import Options from './Options.jsx';
-import AnswerPanel from './AnswerPanel.jsx';
+import QuestionCard from './QuestionCard.jsx';
 import QuestionNav from './QuestionNav.jsx';
 
 function Setup({ cert, bank, vi, setVi, onStart }) {
@@ -74,18 +73,22 @@ function Result({ cert, qs, ans, left, onRestart }) {
       </div>
       {shown.length === 0 && <p className="panel">Bạn không sai câu nào.</p>}
       {shown.map(([q, n]) => (
-        <article className="panel" key={q.id}>
-          <p className="meta"><span className="tag">Câu {n + 1}</span><span className="tag">{domainName[q.d]}</span></p>
-          <p className="stem">{q.so}</p>
-          <Options q={q} picked={ans[q.id] || []} locked />
-          <AnswerPanel q={q} picked={ans[q.id] || []} right={isRight(q, ans[q.id])} />
-        </article>
+        <QuestionCard
+          key={q.id}
+          q={q}
+          number={n + 1}
+          domainName={domainName[q.d]}
+          picked={ans[q.id] || []}
+          locked
+          showAnswer
+          right={isRight(q, ans[q.id])}
+        />
       ))}
     </div>
   );
 }
 
-export default function Exam({ cert, bank }) {
+export default function Exam({ cert, bank, onMood }) {
   const { minutes, domainName } = cert;
   const [phase, setPhase] = useState('setup'); // setup | run | result
   const [vi, setVi] = useVi(`prep.${cert.id}.exam.vi`);
@@ -111,9 +114,15 @@ export default function Exam({ cert, bank }) {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('beforeunload', warn); };
   }, [phase]);
 
-  const start = () => { deadline.current = Date.now() + minutes * 60000; setQs(buildExam(bank, cert.domains)); setI(0); setAns({}); setFlag(new Set()); setLeft(minutes * 60); setPhase('run'); };
+  useEffect(() => {
+    if (phase !== 'result' || !qs.length) return;
+    const ok = qs.filter((q) => isRight(q, ans[q.id])).length;
+    onMood?.(cert.score(ok, qs.length) >= cert.pass ? 'celebrate' : 'wrong');
+  }, [phase]);
+
+  const start = () => { deadline.current = Date.now() + minutes * 60000; setQs(buildExam(bank, cert.domains)); setI(0); setAns({}); setFlag(new Set()); setLeft(minutes * 60); setPhase('run'); onMood?.('study'); };
   if (phase === 'setup') return <Setup cert={cert} bank={bank} vi={vi} setVi={setVi} onStart={start} />;
-  if (phase === 'result') return <Result cert={cert} qs={qs} ans={ans} left={left} onRestart={() => setPhase('setup')} />;
+  if (phase === 'result') return <Result cert={cert} qs={qs} ans={ans} left={left} onRestart={() => { setPhase('setup'); onMood?.('study'); }} />;
 
   const q = qs[i], picked = ans[q.id] || [];
   const answered = qs.filter((x) => ans[x.id]?.length).length;
@@ -131,18 +140,14 @@ export default function Exam({ cert, bank }) {
           <progress max={qs.length} value={answered} aria-label={`Đã trả lời ${answered} trên ${qs.length} câu`} />
           <span className={`timer ${left < 600 ? 'low' : ''}`} role="timer" aria-label="Thời gian còn lại">{fmtTime(left)}</span>
         </div>
-        <article className="panel">
-          <p className="meta">
-            <span className="tag">{domainName[q.d]}</span>
-            <span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span>
-            <button type="button" className="btn lang-toggle" aria-pressed={vi} onClick={() => setVi((v) => !v)}>
-              {vi ? 'Tiếng Việt: Bật' : 'Tiếng Việt: Tắt'}
-            </button>
-          </p>
-          <p className="stem">{q.so}</p>
-          {vi && q.s && <p className="muted stem-vi">{q.s}</p>}
-          <Options q={q} picked={picked} vi={vi} onToggle={toggle} />
-        </article>
+        <QuestionCard
+          q={q}
+          domainName={domainName[q.d]}
+          picked={picked}
+          vi={vi}
+          onToggleVi={() => setVi((v) => !v)}
+          onToggleOption={toggle}
+        />
         <div className="row">
           <button className="btn" disabled={!i} onClick={() => setI(i - 1)}>← Câu trước</button>
           <button className="btn" disabled={i >= qs.length - 1} onClick={() => setI(i + 1)}>Câu sau →</button>

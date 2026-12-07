@@ -32,6 +32,63 @@ export const CERTS = {
 };
 for (const c of Object.values(CERTS)) c.domainName = Object.fromEntries(c.domains.map(([id, name]) => [id, name]));
 
+// Làm sạch chuỗi hiển thị: chuẩn hóa xuống dòng, bỏ khoảng trắng thừa cuối dòng (giữ nguyên khối code ```).
+export const cleanText = (value) => {
+  if (value == null) return '';
+  let inCode = false;
+  const lines = String(value).replace(/\r\n?/g, '\n').split('\n').map((line) => {
+    if (line.trim().startsWith('```')) {
+      inCode = !inCode;
+      return line.trim();
+    }
+    return inCode ? line.replace(/\s+$/, '') : line.replace(/[ \t]+$/, '');
+  });
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+};
+
+const normalizeMap = (obj) => {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    const cleaned = cleanText(v);
+    if (cleaned) out[String(k).toUpperCase()] = cleaned;
+  }
+  return out;
+};
+
+// Chuẩn hóa mọi câu hỏi (CCDF, ISTQB, ...) về cùng một cấu trúc thống nhất.
+export const normalizeQuestion = (raw) => {
+  const a = (raw.a || []).map((k) => String(k).toUpperCase());
+  const m = Number(raw.m) || a.length || 1;
+  let wc = {};
+  if (typeof raw.wc === 'string') {
+    const cleaned = cleanText(raw.wc);
+    if (cleaned) {
+      for (const k of a) wc[k] = cleaned;
+    }
+  } else {
+    wc = normalizeMap(raw.wc);
+  }
+  return {
+    id: String(raw.id),
+    d: String(raw.d),
+    m,
+    a,
+    so: cleanText(raw.so),
+    s: cleanText(raw.s),
+    oo: normalizeMap(raw.oo),
+    o: normalizeMap(raw.o),
+    wc,
+    ww: normalizeMap(raw.ww),
+    t: cleanText(raw.t),
+    mn: cleanText(raw.mn),
+    ...(raw.set ? { set: String(raw.set) } : {}),
+    ...(raw.n != null ? { n: Number(raw.n) } : {}),
+    ...(raw.lo ? { lo: String(raw.lo) } : {}),
+    ...(raw.k ? { k: String(raw.k) } : {}),
+  };
+};
+
 // Gộp bản dịch tiếng Việt (tách file riêng để chạy lại build-istqb.py không làm mất bản dịch) vào bộ câu hỏi gốc.
 export const mergeTranslations = (bank, viMap) =>
   bank.map((q) => {
@@ -46,6 +103,8 @@ export const mergeTranslations = (bank, viMap) =>
       ...(t.mn ? { mn: t.mn } : {}),
     };
   });
+
+export const normalizeBank = (bank, viMap) => (viMap ? mergeTranslations(bank, viMap) : bank).map(normalizeQuestion);
 
 export const shuffle = (a) => {
   a = a.slice();

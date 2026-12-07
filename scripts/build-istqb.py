@@ -25,7 +25,11 @@ def stem_text(t):
         if out and out[-1] and not re.match(r'^(i{1,3}|iv|v|\d+|[A-Z])[.)]\s|^[•o\-]\s', l) and not re.search(r'\S {3,}\S', l) and not re.search(r'\S {3,}\S', out[-1]):
             out[-1] += ' ' + l
         else: out.append(l)
-    return re.sub(r'\n{2,}', '\n\n', '\n'.join(out)).strip()
+    return re.sub(r'\n{2,}', '\n\n', '\n'.join(
+        re.sub(r'^(\s*(?:i{1,3}|iv|v|vi|\d+|[A-Z])[.)])\s{2,}', r'\1 ',
+               re.sub(r'^(\s*[•o\-\*])\s{2,}', r'\1 ', x))
+        for x in out
+    )).strip()
 
 def clean(t): return re.sub(r'\s+', ' ', t).strip()
 

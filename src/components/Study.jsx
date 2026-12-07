@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { isRight, pickAnswer, shuffle } from '../lib/exam.js';
 import { useVi } from '../lib/useVi.js';
-import Options from './Options.jsx';
-import AnswerPanel from './AnswerPanel.jsx';
+import QuestionCard from './QuestionCard.jsx';
 import QuestionNav from './QuestionNav.jsx';
 
-export default function Study({ cert, bank }) {
+export default function Study({ cert, bank, onMood }) {
   const DOMAIN_NAME = cert.domainName;
   const [cfg, setCfg] = useState({ dom: '', multi: false, shuffle: true });
   const [vi, setVi] = useVi(`prep.${cert.id}.study.vi`);
@@ -31,6 +30,7 @@ export default function Study({ cert, bank }) {
           <button className="btn primary lg" onClick={() => {
             const qs = bank.filter((q) => (!cfg.dom || q.d === cfg.dom) && (!cfg.multi || q.m > 1));
             setRun({ qs: cfg.shuffle ? shuffle(qs) : qs, i: 0, pick: {}, done: {} });
+            onMood?.('study');
           }}>Bắt đầu ôn</button>
         </div>
       </div>
@@ -41,7 +41,10 @@ export default function Study({ cert, bank }) {
   const set = (patch) => setRun({ ...run, ...patch });
   const toggle = (k) => {
     if (locked) return;
-    set({ pick: { ...pick, [q.id]: pickAnswer(q, picked, k) }, ...(q.m === 1 && { done: { ...done, [q.id]: true } }) }); // câu 1 đáp án: chấm ngay
+    const nextPicked = pickAnswer(q, picked, k);
+    const autoLock = q.m === 1;
+    set({ pick: { ...pick, [q.id]: nextPicked }, ...(autoLock && { done: { ...done, [q.id]: true } }) }); // câu 1 đáp án: chấm ngay
+    if (autoLock) onMood?.(isRight(q, nextPicked) ? 'correct' : 'wrong');
   };
   const nDone = qs.filter((x) => done[x.id]).length;
   const nOk = qs.filter((x) => done[x.id] && isRight(x, pick[x.id])).length;
@@ -53,29 +56,38 @@ export default function Study({ cert, bank }) {
           <progress max={qs.length} value={nDone} aria-label={`Đã làm ${nDone} trên ${qs.length} câu`} />
           <span className="num">Đúng {nOk}/{nDone}</span>
         </div>
-        <article className="panel">
-          <p className="meta">
-            <span className="tag">{DOMAIN_NAME[q.d]}</span>
-            <span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span>
-            {!locked && (
-              <button type="button" className="btn lang-toggle" aria-pressed={vi} onClick={() => setVi((v) => !v)}>
-                {vi ? 'Tiếng Việt: Bật' : 'Tiếng Việt: Tắt'}
-              </button>
-            )}
-          </p>
-          <p className="stem">{q.so}</p>
-          {vi && !locked && q.s && <p className="muted stem-vi">{q.s}</p>}
-          <Options q={q} picked={picked} locked={locked} vi={vi} onToggle={toggle} />
-          {q.m > 1 && !locked && (
-            <div className="row"><button className="btn primary" disabled={picked.length !== q.m} onClick={() => set({ done: { ...done, [q.id]: true } })}>Kiểm tra đáp án</button></div>
-          )}
-          {locked && <AnswerPanel q={q} picked={picked} right={isRight(q, picked)} />}
-        </article>
+        <QuestionCard
+          q={q}
+          domainName={DOMAIN_NAME[q.d]}
+          picked={picked}
+          locked={locked}
+          vi={vi}
+          onToggleVi={() => setVi((v) => !v)}
+          onToggleOption={toggle}
+          showAnswer={locked}
+          right={isRight(q, picked)}
+          actions={
+            q.m > 1 && !locked ? (
+              <div className="row">
+                <button
+                  className="btn primary"
+                  disabled={picked.length !== q.m}
+                  onClick={() => {
+                    set({ done: { ...done, [q.id]: true } });
+                    onMood?.(isRight(q, picked) ? 'correct' : 'wrong');
+                  }}
+                >
+                  Kiểm tra đáp án
+                </button>
+              </div>
+            ) : null
+          }
+        />
         <div className="row">
           <button className="btn" disabled={!i} onClick={() => set({ i: i - 1 })}>← Câu trước</button>
           <button className="btn primary" disabled={i >= qs.length - 1} onClick={() => set({ i: i + 1 })}>Câu sau →</button>
           <span className="grow" />
-          <button className="btn" onClick={() => setRun(null)}>Đổi bộ câu</button>
+          <button className="btn" onClick={() => { setRun(null); onMood?.('study'); }}>Đổi bộ câu</button>
         </div>
       </div>
       <aside className="side">

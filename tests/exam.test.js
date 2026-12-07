@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { CERTS, DOMAINS, TOTAL, buildExam, isRight, mergeTranslations, pickAnswer, scaled } from '../src/lib/exam.js';
+import { CERTS, DOMAINS, TOTAL, buildExam, isRight, mergeTranslations, normalizeBank, normalizeQuestion, pickAnswer, scaled } from '../src/lib/exam.js';
+import { parseBlocks } from '../src/components/RichText.jsx';
 import questions from '../src/data/questions.json';
 import istqb from '../src/data/istqb.json';
 import istqbVi from '../src/data/istqb-vi.json';
@@ -121,5 +122,86 @@ describe('pickAnswer', () => {
     expect(pickAnswer({ m: 2 }, ['A'], 'B')).toEqual(['A', 'B']);
     expect(pickAnswer({ m: 2 }, ['A', 'B'], 'C')).toEqual(['A', 'B']);
     expect(pickAnswer({ m: 2 }, ['A', 'B'], 'A')).toEqual(['B']);
+  });
+});
+
+describe('chuẩn hóa 100% câu hỏi (CCDF + ISTQB)', () => {
+  const ccdfNorm = normalizeBank(questions);
+  const istqbNorm = normalizeBank(istqb, istqbVi);
+
+  it('mọi câu CCDF (353) và ISTQB (150) có cùng cấu trúc chuẩn, wc/ww luôn là object', () => {
+    expect(ccdfNorm).toHaveLength(questions.length);
+    expect(istqbNorm).toHaveLength(istqb.length);
+    for (const q of [...ccdfNorm, ...istqbNorm]) {
+      expect(typeof q.id, q.id).toBe('string');
+      expect(typeof q.d, q.id).toBe('string');
+      expect(q.a, q.id).toHaveLength(q.m);
+      expect(q.so.length, `${q.id}.so`).toBeGreaterThan(0);
+      expect(q.s.length, `${q.id}.s`).toBeGreaterThan(0);
+      expect(Object.keys(q.o).sort(), q.id).toEqual(Object.keys(q.oo).sort());
+      expect(typeof q.wc, `${q.id}.wc`).toBe('object');
+      expect(Array.isArray(q.wc), `${q.id}.wc`).toBe(false);
+      expect(typeof q.ww, `${q.id}.ww`).toBe('object');
+      expect(typeof q.t, `${q.id}.t`).toBe('string');
+      expect(typeof q.mn, `${q.id}.mn`).toBe('string');
+      for (const k of q.a) expect(q.oo[k] && q.o[k], `${q.id}.${k}`).toBeTruthy();
+    }
+  });
+
+  it('normalizeQuestion quy đổi wc dạng string sang map theo đáp án đúng', () => {
+    const q = normalizeQuestion({
+      id: 'x1', d: 'tools-and-mcp', m: 1, a: ['b'],
+      so: '  Hello  \r\n\n\nWorld  ', s: 'Xin chào',
+      oo: { a: 'Opt A', b: 'Opt B' }, o: { a: 'PA', b: 'PB' },
+      wc: '  Giải thích đúng  ', ww: { a: 'Sai', c: '   ' },
+    });
+    expect(q.a).toEqual(['B']);
+    expect(q.so).toBe('Hello\n\nWorld');
+    expect(q.wc).toEqual({ B: 'Giải thích đúng' });
+    expect(q.ww).toEqual({ A: 'Sai' });
+  });
+
+  it('100% câu ISTQB không còn bảng vỡ cột bằng khoảng trắng, không còn code fence hở và mọi bảng pipe đều đủ cột', () => {
+    const stripCode = (t) => t.replace(/```[\s\S]*?```/g, '');
+    for (const q of istqbNorm) {
+      for (const [lang, text] of [['EN', q.so], ['VI', q.s]]) {
+        expect((text.match(/```/g) || []).length % 2, `${q.id} ${lang} fence`).toBe(0);
+        expect(/\S {3,}\S/.test(stripCode(text)), `${q.id} ${lang} multi-space`).toBe(false);
+        const blocks = parseBlocks(text);
+        for (const b of blocks.filter((x) => x.type === 'table')) {
+          expect(b.header.length, `${q.id} ${lang} table header`).toBeGreaterThanOrEqual(2);
+          for (const row of b.body) {
+            expect(row.length, `${q.id} ${lang} table row`).toBe(b.header.length);
+          }
+        }
+      }
+    }
+  });
+
+  it('parseBlocks nhận diện đúng đoạn văn, gạch đầu dòng (kèm mục con), danh sách đánh nhãn, bảng pipe và khối code', () => {
+    const sample = [
+      'Đoạn mở đầu',
+      '',
+      '• Mục 1',
+      '  o Mục con 1a',
+      '',
+      'i. Ý một',
+      'ii. Ý hai',
+      '',
+      '| Cột A | Cột B |',
+      '| --- | --- |',
+      '| 1 | 2 |',
+      '',
+      '```',
+      'IF (x > 0) THEN ok',
+      '```',
+    ].join('\n');
+    const blocks = parseBlocks(sample);
+    expect(blocks.map((b) => b.type)).toEqual(['p', 'ul', 'ol', 'table', 'code']);
+    expect(blocks[1].items[1].sub).toBe(true);
+    expect(blocks[2].items.map((x) => x.marker)).toEqual(['i.', 'ii.']);
+    expect(blocks[3].header).toEqual(['Cột A', 'Cột B']);
+    expect(blocks[3].body).toEqual([['1', '2']]);
+    expect(blocks[4].text).toBe('IF (x > 0) THEN ok');
   });
 });

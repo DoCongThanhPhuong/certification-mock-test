@@ -12,7 +12,7 @@ function Highlight({ text, match }) {
   return text.split(new RegExp(`(${match})`, 'gi')).map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : p));
 }
 
-export default function Flashcards({ vocab, active = true }) {
+export default function Flashcards({ vocab, active = true, onMood }) {
   const [known, setKnown] = useState(load);
   const [f, setF] = useState({ cat: '', onlyNew: false, hideKnown: true, rand: true });
   const [seed, setSeed] = useState(0);
@@ -39,16 +39,22 @@ export default function Flashcards({ vocab, active = true }) {
   const nOk = Object.values(results).filter(Boolean).length;
 
   const wrong = Object.keys(results).filter((id) => !results[id]);
-  const reset = (patch) => { setF((x) => ({ ...x, ...patch })); setOnly(null); setI(0); setPicked(null); setResults({}); };
-  const retryWrong = () => { setOnly(wrong); setI(0); setPicked(null); setResults({}); };
+  const reset = (patch) => { setF((x) => ({ ...x, ...patch })); setOnly(null); setI(0); setPicked(null); setResults({}); onMood?.('study'); };
+  const retryWrong = () => { setOnly(wrong); setI(0); setPicked(null); setResults({}); onMood?.('study'); };
   const answer = (choice) => {
     if (picked !== null || !v) return;
     const ok = choice === quiz.right;
     setPicked(choice);
     setResults((r) => ({ ...r, [v.id]: ok }));
     setKnown((k) => { const n = { ...k }; if (ok) n[v.id] = true; else delete n[v.id]; return n; });
+    onMood?.(ok ? 'correct' : 'wrong');
   };
-  const next = () => { setI((x) => x + 1); setPicked(null); };
+  const next = () => {
+    const nextIdx = i + 1;
+    setI(nextIdx);
+    setPicked(null);
+    if (nextIdx >= queue.length && queue.length > 0) onMood?.('celebrate');
+  };
 
   useEffect(() => {
     const h = (e) => {

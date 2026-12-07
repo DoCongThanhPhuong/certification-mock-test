@@ -10,7 +10,7 @@ import questions from '../src/data/questions.json';
 import istqb from '../src/data/istqb.json';
 import istqbVi from '../src/data/istqb-vi.json';
 import vocab from '../src/data/vocab.json';
-import { CERTS, mergeTranslations } from '../src/lib/exam.js';
+import { CERTS, mergeTranslations, normalizeBank } from '../src/lib/exam.js';
 import { shortMeaning } from '../src/lib/vocab.js';
 
 beforeEach(() => { localStorage.clear(); history.replaceState(null, '', '#'); });
@@ -229,5 +229,147 @@ describe('Lỗi đã sửa sau khi rà soát', () => {
       await act(async () => { vi.advanceTimersByTime(1000); });
       expect(within(exam).getByText(/Chưa đạt/)).toBeTruthy();
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('Mascot Bubu & Dudu', () => {
+  it('hiển thị mascot, bấm đổi lời cổ vũ, ẩn/hiện và lưu trạng thái', async () => {
+    const u = userEvent.setup();
+    const { unmount } = render(<App />);
+    const aside = await screen.findByLabelText('Bubu & Dudu cổ vũ học tập');
+    expect(aside.getAttribute('data-mood')).toBe('study');
+    const firstMsg = within(aside).getByRole('status').textContent;
+
+    await u.click(screen.getByRole('button', { name: 'Đổi lời cổ vũ của Bubu & Dudu' }));
+    expect(within(aside).getByRole('status').textContent).not.toBe(firstMsg);
+
+    await u.click(screen.getByRole('button', { name: 'Thu gọn Bubu & Dudu' }));
+    expect(screen.queryByLabelText('Bubu & Dudu cổ vũ học tập')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hiện Bubu & Dudu' })).toBeTruthy();
+    expect(localStorage.getItem('prep.mascot.hidden.v1')).toBe('1');
+    unmount();
+
+    // remount vẫn giữ trạng thái đang thu gọn và mở lại được
+    render(<App />);
+    await screen.findByLabelText('Thi thử', { selector: 'section' });
+    await u.click(screen.getByRole('button', { name: 'Hiện Bubu & Dudu' }));
+    expect(screen.getByLabelText('Bubu & Dudu cổ vũ học tập')).toBeTruthy();
+    expect(localStorage.getItem('prep.mascot.hidden.v1')).toBe('0');
+  });
+
+  it('ẩn/hiện mascot không crash khi localStorage ném lỗi', async () => {
+    const u = userEvent.setup();
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('SecurityError'); });
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    try {
+      render(<App />);
+      await screen.findByLabelText('Bubu & Dudu cổ vũ học tập');
+      await u.click(screen.getByRole('button', { name: 'Thu gọn Bubu & Dudu' }));
+      expect(screen.getByRole('button', { name: 'Hiện Bubu & Dudu' })).toBeTruthy();
+      await u.click(screen.getByRole('button', { name: 'Hiện Bubu & Dudu' }));
+      expect(screen.getByLabelText('Bubu & Dudu cổ vũ học tập')).toBeTruthy();
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+    }
+  });
+
+  it('đổi trạng thái mascot khi trả lời đúng và sai trong Ôn thi', async () => {
+    const u = userEvent.setup();
+    render(<App />);
+    await screen.findByLabelText('Thi thử', { selector: 'section' });
+    await u.click(screen.getByRole('button', { name: 'Ôn thi' }));
+
+    const study = screen.getByLabelText('Ôn thi', { selector: 'section' });
+    await u.click(within(study).getByLabelText('Xáo trộn thứ tự câu')); // tắt xáo trộn để biết chắc câu đầu
+    await u.click(within(study).getByText('Bắt đầu ôn'));
+
+    const q1 = questions[0];
+    const rightKey = q1.a[0];
+    await u.click(within(study).getByText(q1.oo[rightKey], { exact: false }));
+    const aside = screen.getByLabelText('Bubu & Dudu cổ vũ học tập');
+    expect(aside.getAttribute('data-mood')).toBe('correct');
+    expect(within(aside).getByRole('img').getAttribute('src')).toContain('mascot/correct.webp');
+
+    // chuyển sang câu tiếp theo (1 đáp án) và chọn sai
+    const q2Idx = questions.findIndex((x, idx) => idx > 0 && x.m === 1);
+    for (let step = 0; step < q2Idx; step++) {
+      await u.click(within(study).getByRole('button', { name: 'Câu sau →' }));
+    }
+    const q2 = questions[q2Idx];
+    const wrongKey = Object.keys(q2.oo).find((k) => !q2.a.includes(k));
+    await u.click(within(study).getByText(q2.oo[wrongKey], { exact: false }));
+    expect(aside.getAttribute('data-mood')).toBe('wrong');
+    expect(within(aside).getByRole('img').getAttribute('src')).toContain('mascot/wrong.webp');
+  });
+
+  it('hiển thị lớp ảnh nền Bubu & Dudu trang trí (aria-hidden) không che nội dung', async () => {
+    const { container } = render(<App />);
+    await screen.findByLabelText('Thi thử', { selector: 'section' });
+    const bg = container.querySelector('.bubu-bg');
+    expect(bg).toBeTruthy();
+    expect(bg.getAttribute('aria-hidden')).toBe('true');
+    const imgs = Array.from(bg.querySelectorAll('img.bubu-bg-art'));
+    expect(imgs.length).toBeGreaterThanOrEqual(3);
+    expect(imgs.every((img) => img.getAttribute('src')?.includes('mascot/'))).toBe(true);
+  });
+});
+
+describe('Hiển thị đồng bộ & định dạng nội dung (RichText + QuestionCard)', () => {
+  it('CCDF: render inline code trong đề và phương án (kể cả glob `~/.aws/**`), không lộ dấu backtick thô', async () => {
+    const u = userEvent.setup();
+    const bank = normalizeBank(questions);
+    const q = bank.find((x) => x.id === 'p0033');
+    const { container } = render(<Study cert={CERTS.ccdf} bank={[q]} />);
+    await u.click(screen.getByLabelText(/Hiện đề bằng tiếng Việt khi làm/));
+    await u.click(screen.getByText('Bắt đầu ôn'));
+
+    const codes = Array.from(container.querySelectorAll('code')).map((el) => el.textContent);
+    expect(codes).toContain('~/.aws/**');
+    expect(codes).toContain('.env');
+    expect(container.querySelector('.stem').textContent).not.toContain('`');
+    expect(container.querySelector('.stem-vi').textContent).not.toContain('`');
+  });
+
+  it('ISTQB: render bảng thật (table), danh sách và khối code đồng bộ ở cả Exam, Exam Review và Study', async () => {
+    const u = userEvent.setup();
+    window.confirm = () => true;
+    const bank = normalizeBank(istqb, istqbVi);
+    const qTable = bank.find((x) => x.id === 'id23'); // bảng chuyển trạng thái
+    const qCode = bank.find((x) => x.id === 'ib38');  // khối log thực thi
+    const certOne = { ...CERTS.istqb, total: 1, domains: [[qTable.d, CERTS.istqb.domainName[qTable.d], 100, 1]] };
+
+    // 1. Exam (đang làm) + Exam Review (sau khi nộp)
+    const { container, unmount } = render(<Exam cert={certOne} bank={[qTable]} />);
+    await u.click(screen.getByLabelText(/Hiện bản dịch tiếng Việt khi làm bài/));
+    await u.click(screen.getByText('Bắt đầu làm bài'));
+    expect(container.querySelectorAll('table.rt-table').length).toBe(2); // cả EN và VI đều render bảng
+    expect(screen.getByText('K3 · Đề D')).toBeTruthy();
+    expect(screen.getByText('Chọn 1 đáp án')).toBeTruthy();
+    expect(container.querySelector('.badge.single')).toBeTruthy();
+
+    await u.click(screen.getByText('Nộp bài'));
+    expect(container.querySelector('article.q-card')).toBeTruthy();
+    expect(container.querySelector('table.rt-table')).toBeTruthy();
+    expect(screen.getByText('Câu 1')).toBeTruthy();
+    expect(screen.getByText('K3 · Đề D')).toBeTruthy();
+    expect(screen.getByText('Chọn 1 đáp án')).toBeTruthy();
+    unmount();
+
+    // 2. Study với câu có khối code/log
+    const r2 = render(<Study cert={CERTS.istqb} bank={[qCode]} />);
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    expect(r2.container.querySelector('pre.rt-code code').textContent).toContain('Execution of TC1');
+    expect(screen.getByText('K3 · Đề B')).toBeTruthy();
+  });
+
+  it('phân biệt trực quan badge câu 1 đáp án (single) và nhiều đáp án (multi)', async () => {
+    const u = userEvent.setup();
+    const bank = normalizeBank(questions);
+    const qMulti = bank.find((x) => x.m > 1);
+    const { container } = render(<Study cert={CERTS.ccdf} bank={[qMulti]} />);
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    expect(container.querySelector('.badge.multi')).toBeTruthy();
+    expect(screen.getByText(`Chọn ${qMulti.m} đáp án`)).toBeTruthy();
   });
 });
