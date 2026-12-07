@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { CERTS, DOMAINS, TOTAL, buildExam, isRight, pickAnswer, scaled } from '../src/lib/exam.js';
+import { CERTS, DOMAINS, TOTAL, buildExam, isRight, mergeTranslations, pickAnswer, scaled } from '../src/lib/exam.js';
 import questions from '../src/data/questions.json';
 import istqb from '../src/data/istqb.json';
+import istqbVi from '../src/data/istqb-vi.json';
 import vocab from '../src/data/vocab.json';
 import { makeChoices, shortMeaning } from '../src/lib/vocab.js';
 
@@ -34,6 +35,37 @@ describe('ISTQB CTFL', () => {
   it('chấm theo % và đậu từ 65%', () => {
     expect(c.score(26, 40)).toBeGreaterThanOrEqual(c.pass);
     expect(c.score(25, 40)).toBeLessThan(c.pass);
+  });
+  it('bản dịch tiếng Việt phủ 100% câu hỏi ISTQB với đủ đề, phương án và giải thích', () => {
+    expect(c.unit).toBe('chương');
+    expect(Object.keys(istqbVi)).toHaveLength(istqb.length);
+    const merged = mergeTranslations(istqb, istqbVi);
+    for (let idx = 0; idx < istqb.length; idx++) {
+      const raw = istqb[idx], q = merged[idx];
+      expect(q.s, q.id).toBeTruthy();
+      expect(q.s, q.id).not.toBe(q.so);
+      expect(Object.keys(q.o).sort(), q.id).toEqual(Object.keys(q.oo).sort());
+      for (const k of Object.keys(q.oo)) expect(q.o[k], `${q.id}.${k}`).toBeTruthy();
+      for (const k of Object.keys(raw.wc || {})) expect(q.wc[k], `${q.id}.wc.${k}`).toBeTruthy();
+      for (const k of Object.keys(raw.ww || {})) expect(q.ww[k], `${q.id}.ww.${k}`).toBeTruthy();
+      if (raw.mn) expect(q.mn, `${q.id}.mn`).toBeTruthy();
+    }
+  });
+  it('mergeTranslations giữ nguyên câu thiếu ID, không để object rỗng ghi đè và gộp từng key', () => {
+    const raw = [
+      { id: 'q1', so: 'EN1', o: { A: 'A0', B: 'B0' }, wc: { A: 'WC A' }, ww: { B: 'WW B', C: 'WW C' } },
+      { id: 'q2', so: 'EN2', wc: { A: 'WC2' }, ww: { B: 'WW2' } },
+    ];
+    const [m1, m2] = mergeTranslations(raw, {
+      q1: { s: 'VI1', o: { A: 'A1' }, wc: {}, ww: { B: 'WW B vi' } },
+    });
+    expect(m1.s).toBe('VI1');
+    expect(m1.o).toEqual({ A: 'A1', B: 'B0' });
+    expect(m1.wc).toEqual({ A: 'WC A' });
+    expect(m1.ww).toEqual({ B: 'WW B vi', C: 'WW C' });
+    expect(m2).toEqual(raw[1]);
+    const [mEmpty] = mergeTranslations([raw[0]], { q1: { ww: {} } });
+    expect(mEmpty.ww).toEqual({ B: 'WW B', C: 'WW C' });
   });
 });
 

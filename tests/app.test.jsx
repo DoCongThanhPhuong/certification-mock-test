@@ -3,11 +3,14 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, within, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Study from '../src/components/Study.jsx';
+import Exam from '../src/components/Exam.jsx';
 import Flashcards from '../src/components/Flashcards.jsx';
 import App from '../src/App.jsx';
 import questions from '../src/data/questions.json';
+import istqb from '../src/data/istqb.json';
+import istqbVi from '../src/data/istqb-vi.json';
 import vocab from '../src/data/vocab.json';
-import { CERTS } from '../src/lib/exam.js';
+import { CERTS, mergeTranslations } from '../src/lib/exam.js';
 import { shortMeaning } from '../src/lib/vocab.js';
 
 beforeEach(() => { localStorage.clear(); history.replaceState(null, '', '#'); });
@@ -118,6 +121,90 @@ describe('ISTQB', () => {
     await u.click(within(exam).getByText('Nộp bài'));
     expect(within(exam).getByText(/Chưa đạt/)).toBeTruthy();
     expect(within(exam).getAllByText(/Đáp án đúng:/).length).toBe(40);
+  });
+
+  it('ISTQB Thi thử: bật tiếng Việt hiện đề/phương án tiếng Việt, bật tắt khi đang làm và chấm điểm đúng', async () => {
+    const u = userEvent.setup();
+    window.confirm = () => true;
+    const bank = mergeTranslations(istqb, istqbVi);
+    const certOne = { ...CERTS.istqb, total: 1, domains: [['fundamentals', CERTS.istqb.domainName.fundamentals, 100, 1]] };
+    const singleBank = [bank.find((q) => q.d === 'fundamentals' && q.m === 1)];
+    const q = singleBank[0];
+    render(<Exam cert={certOne} bank={singleBank} />);
+    await u.click(screen.getByLabelText(/Hiện bản dịch tiếng Việt khi làm bài/));
+    await u.click(screen.getByText('Bắt đầu làm bài'));
+    expect(screen.getByText(q.s)).toBeTruthy();
+    expect(screen.getByText(q.o[q.a[0]])).toBeTruthy();
+    // tắt rồi bật lại ngay trong lúc làm bài
+    await u.click(screen.getByRole('button', { name: 'Tiếng Việt: Bật' }));
+    expect(screen.queryByText(q.s)).toBeNull();
+    await u.click(screen.getByRole('button', { name: 'Tiếng Việt: Tắt' }));
+    expect(screen.getByText(q.s)).toBeTruthy();
+    // chọn đúng đáp án và nộp bài
+    await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
+    await u.click(screen.getByText('Nộp bài'));
+    expect(screen.getByText(/✓ Đạt/)).toBeTruthy();
+    expect(screen.getByText('Đáp án đúng (tiếng Việt)')).toBeTruthy();
+    expect(screen.getAllByText(`${q.a[0]}. ${q.o[q.a[0]]}`).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(q.wc[q.a[0]])).toBeTruthy();
+  });
+
+  it('ISTQB Ôn thi: bật tiếng Việt hiện đề/đáp án tiếng Việt và giải thích tiếng Việt sau khi chọn', async () => {
+    const u = userEvent.setup();
+    const bank = mergeTranslations(istqb, istqbVi);
+    const q = bank.find((x) => x.m === 1 && Object.keys(x.wc || {}).length > 0);
+    render(<Study cert={CERTS.istqb} bank={[q]} />);
+    await u.click(screen.getByLabelText(/Hiện đề bằng tiếng Việt khi làm/));
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    expect(screen.getByText(q.s)).toBeTruthy();
+    expect(screen.getByText(q.o[q.a[0]])).toBeTruthy();
+    await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
+    expect(screen.queryByRole('button', { name: /Tiếng Việt:/ })).toBeNull();
+    expect(screen.getByText('Đúng')).toBeTruthy();
+    expect(screen.getByText('Đáp án đúng (tiếng Việt)')).toBeTruthy();
+    expect(screen.getByText(q.wc[q.a[0]])).toBeTruthy();
+  });
+
+  it('tùy chọn tiếng Việt được lưu qua remount và tách biệt giữa chứng chỉ / chế độ', async () => {
+    const u = userEvent.setup();
+    const bank = mergeTranslations(istqb, istqbVi);
+    const q = bank[0];
+    const r1 = render(<Exam cert={CERTS.istqb} bank={[q]} />);
+    await u.click(screen.getByLabelText(/Hiện bản dịch tiếng Việt khi làm bài/));
+    expect(screen.getByLabelText(/Hiện bản dịch tiếng Việt khi làm bài/).checked).toBe(true);
+    r1.unmount();
+
+    const r2 = render(<Exam cert={CERTS.istqb} bank={[q]} />);
+    expect(screen.getByLabelText(/Hiện bản dịch tiếng Việt khi làm bài/).checked).toBe(true);
+    r2.unmount();
+
+    // khác chứng chỉ (CCDF) và khác chế độ (ISTQB Ôn thi) vẫn mặc định tắt
+    const r3 = render(<Exam cert={CERTS.ccdf} bank={[questions[0]]} />);
+    expect(screen.getByLabelText(/Hiện bản dịch tiếng Việt khi làm bài/).checked).toBe(false);
+    r3.unmount();
+
+    render(<Study cert={CERTS.istqb} bank={[q]} />);
+    expect(screen.getByLabelText(/Hiện đề bằng tiếng Việt khi làm/).checked).toBe(false);
+  });
+
+  it('không crash khi localStorage bị chặn hoặc ném lỗi', async () => {
+    const u = userEvent.setup();
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('SecurityError'); });
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    try {
+      const bank = mergeTranslations(istqb, istqbVi);
+      const q = bank.find((x) => x.m === 1);
+      render(<App />);
+      await screen.findByLabelText('Thi thử', { selector: 'section' });
+      const { unmount } = render(<Study cert={CERTS.istqb} bank={[q]} />);
+      const cb = screen.getAllByLabelText(/Hiện đề bằng tiếng Việt khi làm/).at(-1);
+      await u.click(cb);
+      expect(cb.checked).toBe(true);
+      unmount();
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+    }
   });
 });
 

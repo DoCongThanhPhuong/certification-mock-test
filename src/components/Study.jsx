@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { isRight, pickAnswer, shuffle } from '../lib/exam.js';
+import { useVi } from '../lib/useVi.js';
 import Options from './Options.jsx';
 import AnswerPanel from './AnswerPanel.jsx';
 import QuestionNav from './QuestionNav.jsx';
 
 export default function Study({ cert, bank }) {
   const DOMAIN_NAME = cert.domainName;
-  const [cfg, setCfg] = useState({ dom: '', multi: false, shuffle: true, vi: false });
+  const [cfg, setCfg] = useState({ dom: '', multi: false, shuffle: true });
+  const [vi, setVi] = useVi(`prep.${cert.id}.study.vi`);
   const [run, setRun] = useState(null); // {qs, i, pick, done}
 
   if (!run)
@@ -16,7 +18,7 @@ export default function Study({ cert, bank }) {
           <h2>Ôn thi, có đáp án ngay</h2>
           <p className="muted">{bank.length} câu. Câu một đáp án: chọn xong là thấy ngay đáp án đúng và lời giải thích. Câu nhiều đáp án: chọn đủ số đáp án rồi bấm "Kiểm tra đáp án".</p>
           <div className="form">
-            <label>{cert.vi ? 'Domain' : 'Chương'}
+            <label>{cert.unit === 'domain' ? 'Domain' : 'Chương'}
               <select value={cfg.dom} onChange={(e) => setCfg({ ...cfg, dom: e.target.value })}>
                 <option value="">Tất cả ({bank.length})</option>
                 {Object.entries(DOMAIN_NAME).map(([k, v]) => <option key={k} value={k}>{v} ({bank.filter((q) => q.d === k).length})</option>)}
@@ -24,7 +26,7 @@ export default function Study({ cert, bank }) {
             </label>
             <label className="check"><input type="checkbox" checked={cfg.multi} onChange={(e) => setCfg({ ...cfg, multi: e.target.checked })} /> Chỉ câu nhiều đáp án ({bank.filter((q) => q.m > 1).length})</label>
             <label className="check"><input type="checkbox" checked={cfg.shuffle} onChange={(e) => setCfg({ ...cfg, shuffle: e.target.checked })} /> Xáo trộn thứ tự câu</label>
-            {cert.vi && <label className="check"><input type="checkbox" checked={cfg.vi} onChange={(e) => setCfg({ ...cfg, vi: e.target.checked })} /> Hiện đề bằng tiếng Việt khi làm <span className="muted small">Đáp án và giải thích luôn có tiếng Việt.</span></label>}
+            <label className="check"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện đề bằng tiếng Việt khi làm <span className="muted small">Đáp án và giải thích luôn có tiếng Việt.</span></label>
           </div>
           <button className="btn primary lg" onClick={() => {
             const qs = bank.filter((q) => (!cfg.dom || q.d === cfg.dom) && (!cfg.multi || q.m > 1));
@@ -52,10 +54,18 @@ export default function Study({ cert, bank }) {
           <span className="num">Đúng {nOk}/{nDone}</span>
         </div>
         <article className="panel">
-          <p className="meta"><span className="tag">{DOMAIN_NAME[q.d]}</span><span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span></p>
+          <p className="meta">
+            <span className="tag">{DOMAIN_NAME[q.d]}</span>
+            <span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span>
+            {!locked && (
+              <button type="button" className="btn lang-toggle" aria-pressed={vi} onClick={() => setVi((v) => !v)}>
+                {vi ? 'Tiếng Việt: Bật' : 'Tiếng Việt: Tắt'}
+              </button>
+            )}
+          </p>
           <p className="stem">{q.so}</p>
-          {cfg.vi && !locked && <p className="muted">{q.s}</p>}
-          <Options q={q} picked={picked} locked={locked} vi={cfg.vi} onToggle={toggle} />
+          {vi && !locked && q.s && <p className="muted stem-vi">{q.s}</p>}
+          <Options q={q} picked={picked} locked={locked} vi={vi} onToggle={toggle} />
           {q.m > 1 && !locked && (
             <div className="row"><button className="btn primary" disabled={picked.length !== q.m} onClick={() => set({ done: { ...done, [q.id]: true } })}>Kiểm tra đáp án</button></div>
           )}

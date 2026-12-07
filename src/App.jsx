@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Exam from './components/Exam.jsx';
 import Study from './components/Study.jsx';
 import Flashcards from './components/Flashcards.jsx';
-import { CERTS } from './lib/exam.js';
+import { CERTS, mergeTranslations } from './lib/exam.js';
 
 const TABS = [
   ['exam', 'Thi thử'],
@@ -15,7 +15,12 @@ export default function App() {
   // Dữ liệu nạp sau khi trang hiện ra để gói JS đầu tiên nhẹ hơn.
   const [data, setData] = useState(null);
   useEffect(() => {
-    Promise.all([import('./data/questions.json'), import('./data/vocab.json'), import('./data/istqb.json')]).then(([q, v, i]) => setData({ questions: q.default, vocab: v.default, istqb: i.default }));
+    Promise.all([
+      import('./data/questions.json'),
+      import('./data/vocab.json'),
+      import('./data/istqb.json'),
+      import('./data/istqb-vi.json'),
+    ]).then(([q, v, i, ivi]) => setData({ questions: q.default, vocab: v.default, istqb: mergeTranslations(i.default, ivi.default) }));
   }, []);
   // Chứng chỉ và tab lấy từ #hash để mở thẳng /#vocab hoặc /#istqb/study (CCDF là mặc định, không có tiền tố)
   const [certId, tab0] = (() => { const [a, b] = location.hash.slice(1).split('/'); return b ? [a, b] : ['ccdf', a]; })();

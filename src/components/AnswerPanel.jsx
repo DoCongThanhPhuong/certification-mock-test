@@ -18,7 +18,7 @@ export default function AnswerPanel({ q, picked, right }) {
       {q.o && (
         <details>
           <summary>Xem đề và các đáp án bằng tiếng Việt</summary>
-          <p>{q.s}</p>
+          <p className="stem-vi">{q.s}</p>
           {Object.keys(q.o).map((k) => <div key={k}>{k}. {q.o[k]}</div>)}
         </details>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildExam, fmtTime, isRight, pickAnswer } from '../lib/exam.js';
+import { useVi } from '../lib/useVi.js';
 import Options from './Options.jsx';
 import AnswerPanel from './AnswerPanel.jsx';
 import QuestionNav from './QuestionNav.jsx';
@@ -10,16 +11,16 @@ function Setup({ cert, bank, vi, setVi, onStart }) {
     <div className="stack">
       <div className="panel">
         <h2>Thi thử như đề thật</h2>
-        <p className="muted">Mỗi lần thi, đề được bốc ngẫu nhiên từ {bank.length} câu trong ngân hàng và chia theo tỉ trọng từng {cert.vi ? 'domain' : 'chương'} như đề thật.</p>
+        <p className="muted">Mỗi lần thi, đề được bốc ngẫu nhiên từ {bank.length} câu trong ngân hàng và chia theo tỉ trọng từng {cert.unit} như đề thật.</p>
         <dl className="facts">
           <div><dt>Số câu</dt><dd>{total}</dd></div>
           <div><dt>Thời gian</dt><dd>{minutes} phút</dd></div>
           <div><dt>Điểm đạt</dt><dd>{pass}/{max}</dd></div>
         </dl>
-        <p className="small muted">Câu hỏi có thể có một hoặc nhiều đáp án và luôn ghi rõ cần chọn mấy. Nộp bài xong, bạn sẽ thấy điểm và tỉ lệ đúng của từng {cert.vi ? 'domain' : 'chương'}.</p>
+        <p className="small muted">Câu hỏi có thể có một hoặc nhiều đáp án và luôn ghi rõ cần chọn mấy. Nộp bài xong, bạn sẽ thấy điểm và tỉ lệ đúng của từng {cert.unit}.</p>
       </div>
       <div className="panel">
-        <h3>Phân bổ câu hỏi theo {cert.vi ? 'domain' : 'chương'}</h3>
+        <h3>Phân bổ câu hỏi theo {cert.unit}</h3>
         <ul className="bars">
           {domains.map(([id, name, w, n]) => (
             <li key={id}>
@@ -30,10 +31,9 @@ function Setup({ cert, bank, vi, setVi, onStart }) {
           ))}
         </ul>
       </div>
-      {cert.vi ? (
-        <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Phần xem lại sau khi nộp luôn có đáp án và giải thích tiếng Việt.</span></label>
-      ) : (
-        <p className="panel small muted">Câu hỏi lấy từ 4 đề mẫu chính thức (A–D) của ISTQB, giữ nguyên tiếng Anh như đề thật. Đã bỏ các câu cần hình vẽ hoặc bảng quyết định vì không trích được từ PDF. © ISTQB®, dùng cho mục đích học tập phi thương mại.</p>
+      <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Phần xem lại sau khi nộp luôn có đáp án và giải thích tiếng Việt.</span></label>
+      {cert.id === 'istqb' && (
+        <p className="panel small muted">Câu hỏi lấy từ 4 đề mẫu chính thức (A–D) của ISTQB, giữ nguyên bản gốc tiếng Anh kèm tùy chọn bản dịch tiếng Việt sát nghĩa. Đã bỏ các câu cần hình vẽ hoặc bảng quyết định vì không trích được từ PDF. © ISTQB®, dùng cho mục đích học tập phi thương mại.</p>
       )}
       <div className="cta"><button className="btn primary lg" onClick={onStart}>Bắt đầu làm bài</button></div>
     </div>
@@ -54,7 +54,7 @@ function Result({ cert, qs, ans, left, onRestart }) {
         <p className="muted small">Đúng {ok}/{qs.length} câu ({Math.round((ok / qs.length) * 100)}%), còn dư {fmtTime(left)}.{cert.max === 1000 && ' Điểm này quy đổi tuyến tính nên chỉ để tham khảo; đề thật dùng thang điểm riêng.'}</p>
       </div>
       <div className="panel">
-        <h3>Kết quả theo {cert.vi ? 'domain' : 'chương'}</h3>
+        <h3>Kết quả theo {cert.unit}</h3>
         <ul className="bars">
           {domains.map(([id, name]) => {
             const g = qs.filter((q) => q.d === id), c = g.filter((q) => isRight(q, ans[q.id])).length, pct = g.length ? Math.round((c / g.length) * 100) : 0;
@@ -88,7 +88,7 @@ function Result({ cert, qs, ans, left, onRestart }) {
 export default function Exam({ cert, bank }) {
   const { minutes, domainName } = cert;
   const [phase, setPhase] = useState('setup'); // setup | run | result
-  const [vi, setVi] = useState(false);
+  const [vi, setVi] = useVi(`prep.${cert.id}.exam.vi`);
   const [qs, setQs] = useState([]);
   const [i, setI] = useState(0);
   const [ans, setAns] = useState({});
@@ -132,9 +132,15 @@ export default function Exam({ cert, bank }) {
           <span className={`timer ${left < 600 ? 'low' : ''}`} role="timer" aria-label="Thời gian còn lại">{fmtTime(left)}</span>
         </div>
         <article className="panel">
-          <p className="meta"><span className="tag">{domainName[q.d]}</span><span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span></p>
+          <p className="meta">
+            <span className="tag">{domainName[q.d]}</span>
+            <span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span>
+            <button type="button" className="btn lang-toggle" aria-pressed={vi} onClick={() => setVi((v) => !v)}>
+              {vi ? 'Tiếng Việt: Bật' : 'Tiếng Việt: Tắt'}
+            </button>
+          </p>
           <p className="stem">{q.so}</p>
-          {vi && q.s && <p className="muted">{q.s}</p>}
+          {vi && q.s && <p className="muted stem-vi">{q.s}</p>}
           <Options q={q} picked={picked} vi={vi} onToggle={toggle} />
         </article>
         <div className="row">
