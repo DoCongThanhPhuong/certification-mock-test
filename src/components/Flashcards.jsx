@@ -56,15 +56,17 @@ export default function Flashcards({ vocab, active = true, onMood }) {
     if (nextIdx >= queue.length && queue.length > 0) onMood?.('celebrate');
   };
 
-  useEffect(() => {
-    const h = (e) => {
-      if (!active || !v || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+const keyRef = useRef();
+keyRef.current = (e) => {
+    if (!active || !v || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
       if (picked === null && /^[1-4]$/.test(e.key)) answer(quiz.options[+e.key - 1]);
       else if (picked !== null && (e.key === 'Enter' || e.key === 'ArrowRight')) next();
-    };
+  };
+  useEffect(() => {
+    const h = (e) => keyRef.current(e);
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  });
+  }, []);
 
   const done = i >= queue.length;
   return (

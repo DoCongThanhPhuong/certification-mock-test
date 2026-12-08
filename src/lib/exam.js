@@ -26,9 +26,13 @@ const ISTQB_DOMAINS = [
 ];
 
 // score: điểm hiển thị trên thang max. CCDF quy đổi tuyến tính 100–1000; ISTQB chấm theo % số câu đúng.
+export const GROUPS = [['claude', 'Claude'], ['istqb', 'ISTQB'], ['aws', 'AWS']];
 export const CERTS = {
-  ccdf: { id: 'ccdf', short: 'CCDF', name: 'Claude Certified Developer – Foundations', domains: DOMAINS, total: TOTAL, minutes: MINUTES, pass: PASS, max: 1000, score: (r, t) => Math.round(100 + 900 * (r / t)), unit: 'domain', vocab: true },
-  istqb: { id: 'istqb', short: 'ISTQB CTFL', name: 'ISTQB Certified Tester Foundation Level v4.0', domains: ISTQB_DOMAINS, total: 40, minutes: 60, pass: 65, max: 100, score: (r, t) => Math.round((100 * r) / t), unit: 'chương', vocab: false },
+  ccdf: { id: 'ccdf', logo: 'CC', group: 'claude', sub: 'CCDV-F', short: 'CCDF', name: 'Claude Certified Developer – Foundations', domains: DOMAINS, total: TOTAL, minutes: MINUTES, pass: PASS, max: 1000, score: (r, t) => Math.round(100 + 900 * (r / t)), unit: 'domain', vocab: true },
+  istqb: { id: 'istqb', logo: 'IQ', group: 'istqb', sub: 'CTFL v4.0', short: 'ISTQB CTFL', name: 'ISTQB Certified Tester Foundation Level v4.0', domains: ISTQB_DOMAINS, total: 40, minutes: 60, pass: 65, max: 100, score: (r, t) => Math.round((100 * r) / t), unit: 'chương', vocab: false },
+  // soon: chưa có ngân hàng câu hỏi, chỉ hiện thông báo; bỏ cờ này khi đã nhập đề.
+  ccdp: { id: 'ccdp', group: 'claude', logo: 'CC', sub: 'CCDV-P', short: 'CCDP', name: 'Claude Certified Developer – Professional', domains: [], unit: 'domain', vocab: false, soon: true },
+  aws: { id: 'aws', logo: 'AW', group: 'aws', sub: 'CLF-C02', short: 'AWS CLF-C02', name: 'AWS Certified Cloud Practitioner (CLF-C02)', domains: [], unit: 'domain', vocab: false, soon: true },
 };
 for (const c of Object.values(CERTS)) c.domainName = Object.fromEntries(c.domains.map(([id, name]) => [id, name]));
 
@@ -125,8 +129,5 @@ export const pickAnswer = (q, cur, k) =>
 // Đúng khi chọn trùng khít tập đáp án (không có điểm từng phần).
 export const isRight = (q, picked = []) =>
   picked.length === q.a.length && [...picked].sort().join() === [...q.a].sort().join();
-
-// shortcut: quy đổi tuyến tính 100–1000, đề thật dùng thang chuẩn hoá riêng.
-export const scaled = (right, total) => Math.round(100 + 900 * (right / total));
 
 export const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;

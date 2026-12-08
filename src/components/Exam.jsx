@@ -4,6 +4,24 @@ import { useVi } from '../lib/useVi.js';
 import QuestionCard from './QuestionCard.jsx';
 import QuestionNav from './QuestionNav.jsx';
 
+const secsLeft = (deadline) => Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+
+// Đồng hồ tự giữ state: mỗi giây chỉ nó render lại, không kéo theo cả đề. Tính theo mốc thời gian thật vì tab nền bị trình duyệt làm chậm setInterval.
+function Timer({ deadline, onExpire }) {
+  const [left, setLeft] = useState(() => secsLeft(deadline));
+  useEffect(() => {
+    const tick = () => {
+      const s = secsLeft(deadline);
+      setLeft(s);
+      if (s === 0) onExpire();
+    };
+    const id = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [deadline]);
+  return <span className={`timer ${left < 600 ? 'low' : ''}`} role="timer" aria-label="Thời gian còn lại">{fmtTime(left)}</span>;
+}
+
 function Setup({ cert, bank, vi, setVi, onStart }) {
   const { total, minutes, pass, max, domains } = cert;
   return (
@@ -99,20 +117,13 @@ export default function Exam({ cert, bank, onMood }) {
   const [left, setLeft] = useState(minutes * 60);
   const deadline = useRef(0);
 
-  // Tính theo mốc thời gian thật: setInterval của tab nền bị trình duyệt làm chậm nên không thể đếm từng giây.
   useEffect(() => {
     if (phase !== 'run') return;
-    const tick = () => {
-      const s = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
-      setLeft(s);
-      if (s === 0) setPhase('result');
-    };
     const warn = (e) => e.preventDefault(); // tải lại trang giữa chừng sẽ mất cả bài
-    const id = setInterval(tick, 1000);
-    document.addEventListener('visibilitychange', tick);
     window.addEventListener('beforeunload', warn);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('beforeunload', warn); };
+    return () => window.removeEventListener('beforeunload', warn);
   }, [phase]);
+  const finish = () => { setLeft(secsLeft(deadline.current)); setPhase('result'); };
 
   useEffect(() => {
     if (phase !== 'result' || !qs.length) return;
@@ -129,7 +140,7 @@ export default function Exam({ cert, bank, onMood }) {
   const toggle = (k) => setAns((a) => ({ ...a, [q.id]: pickAnswer(q, a[q.id] || [], k) }));
   const submit = () => {
     const un = qs.length - answered;
-    if (window.confirm(un ? `Còn ${un} câu chưa trả lời. Vẫn nộp bài?` : 'Nộp bài và xem kết quả?')) setPhase('result');
+    if (window.confirm(un ? `Còn ${un} câu chưa trả lời. Vẫn nộp bài?` : 'Nộp bài và xem kết quả?')) finish();
   };
   const flagged = new Set(qs.flatMap((x, n) => (flag.has(x.id) ? [n] : [])));
   return (
@@ -138,7 +149,7 @@ export default function Exam({ cert, bank, onMood }) {
         <div className="statusbar">
           <span><b>Câu {i + 1}</b>/{qs.length}</span>
           <progress max={qs.length} value={answered} aria-label={`Đã trả lời ${answered} trên ${qs.length} câu`} />
-          <span className={`timer ${left < 600 ? 'low' : ''}`} role="timer" aria-label="Thời gian còn lại">{fmtTime(left)}</span>
+          <Timer deadline={deadline.current} onExpire={finish} />
         </div>
         <QuestionCard
           q={q}

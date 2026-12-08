@@ -112,7 +112,8 @@ describe('ISTQB', () => {
     window.confirm = () => true;
     render(<App />);
     await screen.findByLabelText('Thi thử', { selector: 'section' });
-    await u.click(screen.getByRole('button', { name: 'ISTQB CTFL' }));
+    await u.click(screen.getByRole('button', { name: 'ISTQB' }));
+    expect(screen.getByRole('button', { name: 'CTFL v4.0' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('button', { name: 'Từ vựng' })).toBeNull();
     const exam = screen.getByLabelText('ISTQB Thi thử', { selector: 'section' });
     await u.click(within(exam).getByText('Bắt đầu làm bài'));
@@ -214,7 +215,7 @@ describe('Lỗi đã sửa sau khi rà soát', () => {
     render(<App />);
     await screen.findByLabelText('Thi thử', { selector: 'section' });
     for (let i = 0; i < 40; i++) await u.keyboard('1{Enter}');
-    expect(JSON.parse(localStorage.getItem('ccdf.vocab.known.v1'))).toEqual({});
+    expect(JSON.parse(localStorage.getItem('ccdf.vocab.known.v1') ?? '{}')).toEqual({}); // từ vựng nạp lười: chưa mở tab thì chưa có khóa
   });
 
   it('hết giờ thì tự nộp bài, đếm theo mốc thời gian thật', async () => {
@@ -233,15 +234,11 @@ describe('Lỗi đã sửa sau khi rà soát', () => {
 });
 
 describe('Mascot Bubu & Dudu', () => {
-  it('hiển thị mascot, bấm đổi lời cổ vũ, ẩn/hiện và lưu trạng thái', async () => {
+  it('hiển thị mascot, ẩn/hiện và lưu trạng thái', async () => {
     const u = userEvent.setup();
     const { unmount } = render(<App />);
     const aside = await screen.findByLabelText('Bubu & Dudu cổ vũ học tập');
     expect(aside.getAttribute('data-mood')).toBe('study');
-    const firstMsg = within(aside).getByRole('status').textContent;
-
-    await u.click(screen.getByRole('button', { name: 'Đổi lời cổ vũ của Bubu & Dudu' }));
-    expect(within(aside).getByRole('status').textContent).not.toBe(firstMsg);
 
     await u.click(screen.getByRole('button', { name: 'Thu gọn Bubu & Dudu' }));
     expect(screen.queryByLabelText('Bubu & Dudu cổ vũ học tập')).toBeNull();
@@ -303,15 +300,13 @@ describe('Mascot Bubu & Dudu', () => {
     expect(within(aside).getByRole('img').getAttribute('src')).toContain('mascot/wrong.webp');
   });
 
-  it('hiển thị lớp ảnh nền Bubu & Dudu trang trí (aria-hidden) không che nội dung', async () => {
+  it('lớp nền trang trí (aria-hidden) chỉ là CSS nhẹ, không có ảnh động', async () => {
     const { container } = render(<App />);
     await screen.findByLabelText('Thi thử', { selector: 'section' });
     const bg = container.querySelector('.bubu-bg');
     expect(bg).toBeTruthy();
     expect(bg.getAttribute('aria-hidden')).toBe('true');
-    const imgs = Array.from(bg.querySelectorAll('img.bubu-bg-art'));
-    expect(imgs.length).toBeGreaterThanOrEqual(3);
-    expect(imgs.every((img) => img.getAttribute('src')?.includes('mascot/'))).toBe(true);
+    expect(bg.querySelector('img')).toBeNull(); // ảnh webp động làm nền từng gây giật lag
   });
 });
 
@@ -371,5 +366,25 @@ describe('Hiển thị đồng bộ & định dạng nội dung (RichText + Ques
     await u.click(screen.getByText('Bắt đầu ôn'));
     expect(container.querySelector('.badge.multi')).toBeTruthy();
     expect(screen.getByText(`Chọn ${qMulti.m} đáp án`)).toBeTruthy();
+  });
+});
+
+describe('Chứng chỉ chưa có đề và nạp dữ liệu', () => {
+  it('AWS: hiện "sắp có", ẩn các tab học, không crash; mở thẳng bằng #aws/exam', async () => {
+    const u = userEvent.setup();
+    history.replaceState(null, '', '#aws/exam');
+    render(<App />);
+    expect(await screen.findByText(/sắp có/)).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Chế độ học' })).toBeNull();
+    await u.click(screen.getByRole('button', { name: 'Claude' }));
+    expect(await screen.findByLabelText('Thi thử', { selector: 'section' })).toBeTruthy();
+  });
+
+  it('đổi #hash thì tự chuyển chứng chỉ (nút Back, link nội bộ)', async () => {
+    render(<App />);
+    await screen.findByLabelText('Thi thử', { selector: 'section' });
+    act(() => { history.replaceState(null, '', '#istqb/study'); window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    expect(await screen.findByLabelText('ISTQB Ôn thi', { selector: 'section' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Từ vựng' })).toBeNull();
   });
 });

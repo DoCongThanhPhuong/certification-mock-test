@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Exam from './components/Exam.jsx';
 import Study from './components/Study.jsx';
 import Flashcards from './components/Flashcards.jsx';
 import Mascot from './components/Mascot.jsx';
-import { CERTS, normalizeBank } from './lib/exam.js';
+import { CERTS, GROUPS, normalizeBank } from './lib/exam.js';
 
 const TABS = [
   ['exam', 'Thi thử'],
@@ -12,72 +12,109 @@ const TABS = [
 ];
 const tabsOf = (c) => TABS.filter(([id]) => id !== 'vocab' || c.vocab); // từ vựng chỉ có cho CCDF
 
+// Mỗi bộ dữ liệu chỉ được nạp khi người dùng mở tới chứng chỉ/tab cần nó, để lần mở trang đầu nhẹ hơn.
+const LOADERS = {
+  questions: () => import('./data/questions.json').then((m) => normalizeBank(m.default)),
+  vocab: () => import('./data/vocab.json').then((m) => m.default),
+  istqb: () => Promise.all([import('./data/istqb.json'), import('./data/istqb-vi.json')]).then(([q, vi]) => normalizeBank(q.default, vi.default)),
+};
+const needOf = (cert, tab) => (cert.soon ? null : cert.id === 'istqb' ? 'istqb' : tab === 'vocab' ? 'vocab' : 'questions');
+
+// Chứng chỉ và tab lấy từ #hash để mở thẳng /#vocab hoặc /#istqb/study (CCDF là mặc định, không có tiền tố)
+const fromHash = () => {
+  const [a, b] = location.hash.slice(1).split('/');
+  const [id, t] = b ? [a, b] : ['ccdf', a];
+  const c = CERTS[id] ? id : 'ccdf';
+  return { cert: c, tab: tabsOf(CERTS[c]).some(([x]) => x === t) ? t : 'exam' };
+};
+
 export default function App() {
-  // Dữ liệu nạp sau khi trang hiện ra để gói JS đầu tiên nhẹ hơn.
-  const [data, setData] = useState(null);
+  const [data, setData] = useState({});
+  const [failed, setFailed] = useState(0); // đếm số lần thử lại để chạy lại effect nạp
+  const [loadError, setLoadError] = useState(false);
+  const [state, setState] = useState(fromHash);
   useEffect(() => {
-    Promise.all([
-      import('./data/questions.json'),
-      import('./data/vocab.json'),
-      import('./data/istqb.json'),
-      import('./data/istqb-vi.json'),
-    ]).then(([q, v, i, ivi]) => setData({ questions: normalizeBank(q.default), vocab: v.default, istqb: normalizeBank(i.default, ivi.default) }));
+    const onHash = () => setState(fromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  // Chứng chỉ và tab lấy từ #hash để mở thẳng /#vocab hoặc /#istqb/study (CCDF là mặc định, không có tiền tố)
-  const [certId, tab0] = (() => { const [a, b] = location.hash.slice(1).split('/'); return b ? [a, b] : ['ccdf', a]; })();
-  const [state, setState] = useState(() => {
-    const c = CERTS[certId] ? certId : 'ccdf';
-    return { cert: c, tab: tabsOf(CERTS[c]).some(([id]) => id === tab0) ? tab0 : 'exam' };
-  });
-  const [mascot, setMascot] = useState({ mood: 'study', seq: 0 });
-  const onMood = (mood) => setMascot((m) => ({ mood, seq: m.seq + 1 }));
+  const need = needOf(CERTS[state.cert], state.tab);
+  useEffect(() => {
+    if (!need || data[need]) return;
+    let live = true;
+    setLoadError(false);
+    LOADERS[need]().then((d) => live && setData((x) => ({ ...x, [need]: d }))).catch(() => live && setLoadError(true));
+    return () => { live = false; };
+  }, [need, failed]);
+  const topRef = useRef(null);
+  useEffect(() => {
+    const el = topRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [mood, onMood] = useState('study');
   const cert = CERTS[state.cert], tab = state.tab;
   const go = (c, t) => { setState({ cert: c, tab: t }); onMood('study'); history.replaceState(null, '', c === 'ccdf' ? `#${t}` : `#${c}/${t}`); };
   const setTab = (id) => go(state.cert, id);
   useEffect(() => { document.title = `Ôn thi ${cert.short}`; }, [cert]);
-  const base = import.meta.env.BASE_URL;
   return (
     <>
       <div className="bubu-bg" aria-hidden="true">
         <div className="bubu-bg-glow bubu-bg-glow-1" />
         <div className="bubu-bg-glow bubu-bg-glow-2" />
-        <img className="bubu-bg-art bubu-bg-art-tl" src={`${base}mascot/study.webp`} alt="" decoding="async" loading="lazy" />
-        <img className="bubu-bg-art bubu-bg-art-tr" src={`${base}mascot/correct.webp`} alt="" decoding="async" loading="lazy" />
-        <img className="bubu-bg-art bubu-bg-art-bl" src={`${base}mascot/celebrate.webp`} alt="" decoding="async" loading="lazy" />
         <div className="bubu-bg-mist" />
       </div>
-      <header className="top">
+      <header className="top" ref={topRef}>
         <div className="top-in">
           <div className="brand">
-            <span className="logo" aria-hidden="true">{cert.id === 'ccdf' ? 'CC' : 'IQ'}</span>
+            <span className="logo" aria-hidden="true">{cert.logo}</span>
             <div><h1 className="brand-t">{cert.short} Prep</h1><span className="muted small sub">{cert.name}</span></div>
           </div>
-          <div className="certs" role="group" aria-label="Chọn chứng chỉ">
-            {Object.values(CERTS).map((c) => (
-              <button key={c.id} className="btn" aria-pressed={state.cert === c.id} onClick={() => go(c.id, tabsOf(c).some(([id]) => id === tab) ? tab : 'exam')}>{c.short}</button>
+          <div className="certs" role="group" aria-label="Chọn nhóm chứng chỉ">
+            {GROUPS.map(([g, label]) => (
+              <button key={g} className="btn" aria-pressed={cert.group === g} onClick={() => cert.group !== g && go(Object.values(CERTS).find((c) => c.group === g).id, 'exam')}>{label}</button>
             ))}
           </div>
-          <nav className="tabs" aria-label="Chế độ học">
+          <div className="subs" role="group" aria-label="Chọn chứng chỉ">
+            <span className="subs-l" aria-hidden="true">{GROUPS.find(([g]) => g === cert.group)[1]} ›</span>
+            {Object.values(CERTS).filter((c) => c.group === cert.group).map((c) => (
+              <button key={c.id} className="btn" aria-pressed={state.cert === c.id} onClick={() => go(c.id, tabsOf(c).some(([id]) => id === tab) ? tab : 'exam')}>{c.sub}</button>
+            ))}
+          </div>
+          {!cert.soon && <nav className="tabs" aria-label="Chế độ học">
             {tabsOf(cert).map(([id, label]) => (
               <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
             ))}
-          </nav>
+          </nav>}
         </div>
       </header>
       <main className="shell">
         {/* Giữ mọi tab của mọi chứng chỉ mounted để không mất bài đang làm khi chuyển tab */}
-        {!data && <p className="muted" role="status">Đang tải ngân hàng câu hỏi…</p>}
-        {data && (
+        {cert.soon && <div className="panel"><h2>{cert.short}</h2><p className="muted">{cert.name}: ngân hàng câu hỏi đang được chuẩn bị, sắp có.</p></div>}
+        {need && !data[need] && !loadError && <p className="muted" role="status">Đang tải ngân hàng câu hỏi…</p>}
+        {need && !data[need] && loadError && (
+          <div className="panel" role="alert">
+            <p>Không tải được dữ liệu. Kiểm tra mạng rồi thử lại.</p>
+            <button className="btn primary" onClick={() => setFailed((n) => n + 1)}>Thử lại</button>
+          </div>
+        )}
+        {data.questions && (
           <>
             <section hidden={cert.id !== 'ccdf' || tab !== 'exam'} aria-label="Thi thử"><Exam cert={CERTS.ccdf} bank={data.questions} onMood={onMood} /></section>
             <section hidden={cert.id !== 'ccdf' || tab !== 'study'} aria-label="Ôn thi"><Study cert={CERTS.ccdf} bank={data.questions} onMood={onMood} /></section>
-            <section hidden={cert.id !== 'ccdf' || tab !== 'vocab'} aria-label="Từ vựng"><Flashcards vocab={data.vocab} active={cert.id === 'ccdf' && tab === 'vocab'} onMood={onMood} /></section>
+          </>
+        )}
+        {data.vocab && <section hidden={cert.id !== 'ccdf' || tab !== 'vocab'} aria-label="Từ vựng"><Flashcards vocab={data.vocab} active={cert.id === 'ccdf' && tab === 'vocab'} onMood={onMood} /></section>}
+        {data.istqb && (
+          <>
             <section hidden={cert.id !== 'istqb' || tab !== 'exam'} aria-label="ISTQB Thi thử"><Exam cert={CERTS.istqb} bank={data.istqb} onMood={onMood} /></section>
             <section hidden={cert.id !== 'istqb' || tab !== 'study'} aria-label="ISTQB Ôn thi"><Study cert={CERTS.istqb} bank={data.istqb} onMood={onMood} /></section>
           </>
         )}
       </main>
-      <Mascot mood={mascot.mood} seq={mascot.seq} />
+      <Mascot mood={mood} />
     </>
   );
 }
