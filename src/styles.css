@@ -6,7 +6,7 @@
   --bg-3:#FFFBF7;
   --surface:rgba(255,255,255,.96);
   --surface-solid:#FFFFFF;
-  --surface-top:rgba(255,255,255,.95);
+  --surface-top:#FFFFFF;
   --ink:#1F1612;
   --ink-2:#5B4A40;
   --muted:#5B4A40;
@@ -207,11 +207,12 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;flex:none;
 .tab[aria-current=page]{color:var(--brand);border-bottom-color:var(--brand)}
 
 .shell{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:var(--s5) var(--s4) 216px}
-.stack{display:grid;gap:var(--s4);align-content:start;min-width:0}
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);align-content:start;min-width:0}
 .split{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){
   .split{grid-template-columns:minmax(0,1fr) 288px}
   .side{position:sticky;top:calc(var(--top-h,112px) + 4px);align-self:start}
+  .side .qnav-grid{max-height:calc(100vh - var(--top-h,112px) - 150px);overflow-y:auto}
 }
 
 /* ===== Bề mặt thẻ & nút điều khiển ===== */
@@ -610,9 +611,11 @@ kbd{
 }
 
 /* ===== Responsive ===== */
+@media(max-width:899px){.mascot-avatar{width:112px;height:112px}}
 @media(max-width:640px){
   .top-in{gap:var(--s2)}
-  .sub{display:block}
+  .sub{display:none}
+  .brand{padding:0}
   .certs .btn{padding:0 var(--s3)}
   .tabs{width:100%;gap:0}
   .tab{flex:1;text-align:center}
@@ -626,7 +629,7 @@ kbd{
   .rt-table th,.rt-table td{padding:6px var(--s2)}
   .rt-code{font-size:.78rem;padding:var(--s2) var(--s3)}
   .mascot-dock{right:var(--s3);bottom:78px;gap:8px}
-  .mascot-avatar{width:108px;height:108px;padding:4px}
+  .mascot-avatar{width:64px;height:64px;padding:0;opacity:.9;pointer-events:none}
   .mascot-pill span{display:none}
   .mascot-pill{padding:6px;min-height:44px}
 }
