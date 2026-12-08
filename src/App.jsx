@@ -58,7 +58,6 @@ export default function App() {
   const cert = CERTS[state.cert], tab = state.tab;
   const go = (c, t) => { setState({ cert: c, tab: t }); onMood('study'); history.replaceState(null, '', c === 'ccdf' ? `#${t}` : `#${c}/${t}`); };
   const setTab = (id) => go(state.cert, id);
-  useEffect(() => { document.title = `Ôn thi ${cert.short}`; }, [cert]);
   return (
     <>
       <div className="bubu-bg" aria-hidden="true">
