@@ -395,3 +395,41 @@ describe('Hiển thị đồng bộ & định dạng nội dung (RichText + Ques
     expect(screen.getByText(`Chọn ${qMulti.m} đáp án`)).toBeTruthy();
   });
 });
+
+describe('Ôn thi: chọn số câu và câu đã ôn', () => {
+  const bank = () => normalizeBank(questions).filter((x) => x.m === 1).slice(0, 12);
+  it('chọn số câu, lưu câu đã ôn qua Đổi bộ câu/remount, lượt mới ưu tiên câu chưa ôn', async () => {
+    const u = userEvent.setup();
+    const b = bank();
+    const r = render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.selectOptions(screen.getByLabelText('Số câu ôn'), '10');
+    expect(screen.getAllByRole('option', { name: /câu$/ }).length).toBe(1); // không có lựa chọn vượt số câu
+    await u.click(screen.getByLabelText(/Xáo trộn/));
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    expect(screen.getByText('/10')).toBeTruthy();
+    for (let k = 0; k < 3; k++) { // trả lời 3 câu đầu
+      const q = b.find((x) => x.id === JSON.parse(localStorage.getItem('prep.ccdf.study.run.v1')).ids[k]);
+      await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
+      await u.click(screen.getByRole('button', { name: 'Câu sau →' }));
+    }
+    await u.click(screen.getByText('Đổi bộ câu'));
+    expect(screen.getByText(/đã ôn 3\/12/)).toBeTruthy();
+    const ids = JSON.parse(localStorage.getItem('prep.ccdf.study.seen.v1'));
+    expect(ids.length).toBe(3);
+    r.unmount();
+    expect(localStorage.getItem('prep.istqb.study.seen.v1')).toBeNull();
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    expect(screen.getByText(/đã ôn 3\/12/)).toBeTruthy();
+    await u.selectOptions(screen.getByLabelText('Số câu ôn'), '10');
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    expect(JSON.parse(localStorage.getItem('prep.ccdf.study.run.v1')).ids.filter((id) => ids.includes(id)).length).toBe(1); // 9 chưa ôn + 1 đã ôn
+  });
+  it('lượt lưu từ bản cũ tính là đã ôn; dữ liệu seen hỏng không làm vỡ', () => {
+    const b = bank();
+    localStorage.setItem('prep.ccdf.study.run.v1', JSON.stringify({ ids: [b[0].id, b[1].id], i: 0, pick: {}, done: { [b[1].id]: true } }));
+    localStorage.setItem('prep.ccdf.study.seen.v1', '{bad');
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    expect(screen.getByText('Câu 1')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('prep.ccdf.study.seen.v1'))).toEqual([b[1].id]);
+  });
+});
