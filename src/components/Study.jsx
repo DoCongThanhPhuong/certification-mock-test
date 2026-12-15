@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { isRight, pickAnswer, shuffle } from '../lib/exam.js';
 import { useVi } from '../lib/useVi.js';
 import QuestionCard from './QuestionCard.jsx';
-import QuestionNav, { HIST } from './QuestionNav.jsx';
+import QuestionNav, { HIST, HistLegend } from './QuestionNav.jsx';
 import Review from './Review.jsx';
 
 export default function Study({ cert, bank, onMood }) {
@@ -158,7 +158,7 @@ export default function Study({ cert, bank, onMood }) {
       <aside className="side">
         <div className="panel">
           <h3>Danh sách câu</h3>
-          <QuestionNav items={qs.map((x) => (done[x.id] ? (isRight(x, pick[x.id]) ? 'ok' : 'no') : ''))} hist={qs.map((x) => (done[x.id] ? '' : hist(x)))} cur={i} onGo={(n) => set({ i: n })} legend="Xanh: đúng. Đỏ: sai (lượt này). Ký hiệu góc ô, câu chưa làm lượt này: ✓ lần trước đúng, ✗ lần trước sai, • đã làm trước đó." />
+          <QuestionNav items={qs.map((x) => (done[x.id] ? (isRight(x, pick[x.id]) ? 'ok' : 'no') : ''))} hist={qs.map((x) => (done[x.id] ? '' : hist(x)))} cur={i} onGo={(n) => set({ i: n })} legend={<HistLegend run />} />
         </div>
       </aside>
     </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { isRight, pickAnswer } from '../lib/exam.js';
 import QuestionCard from './QuestionCard.jsx';
-import QuestionNav, { HIST } from './QuestionNav.jsx';
+import QuestionNav, { HistLegend } from './QuestionNav.jsx';
 import AnswerPanel from './AnswerPanel.jsx';
 
 // Xem lại câu đã làm / câu sai của Ôn thi. qs: danh sách chốt lúc mở (làm lại đúng không làm câu biến mất ngay khi đang xem).
@@ -66,7 +66,7 @@ export default function Review({ qs, kind, hist, onResult, vi, setVi, domainName
       <aside className="side">
         <div className="panel">
           <h3>Danh sách câu</h3>
-          <QuestionNav items={qs.map(() => '')} hist={qs.map(hist)} cur={i} onGo={go} legend={`Ký hiệu góc ô: ✓ ${HIST.ok.toLowerCase()}, ✗ ${HIST.no.toLowerCase()}, • ${HIST.done.toLowerCase()} (chưa rõ đúng/sai).`} />
+          <QuestionNav items={qs.map(() => '')} hist={qs.map(hist)} cur={i} onGo={go} legend={<HistLegend />} />
         </div>
       </aside>
     </div>
