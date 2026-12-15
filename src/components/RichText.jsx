@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, memo } from 'react';
 import Md from './Md.jsx';
 
 const BULLET_RE = /^(\s*)([•\-\*]|\bo)\s+(.*)$/;
@@ -105,7 +105,7 @@ export function parseBlocks(text) {
   return blocks;
 }
 
-export default function RichText({ text, className = '' }) {
+export default memo(function RichText({ text, className = '' }) {
   const blocks = parseBlocks(text);
   if (!blocks.length) return null;
   const cls = className ? `rt ${className}` : 'rt';
@@ -179,4 +179,4 @@ export default function RichText({ text, className = '' }) {
       })}
     </div>
   );
-}
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CERTS, DOMAINS, TOTAL, buildExam, isRight, mergeTranslations, normalizeBank, normalizeQuestion, pickAnswer, scaled } from '../src/lib/exam.js';
+import { CERTS, DOMAINS, TOTAL, buildExam, isRight, mergeTranslations, normalizeBank, normalizeQuestion, pickAnswer } from '../src/lib/exam.js';
 import { parseBlocks } from '../src/components/RichText.jsx';
 import questions from '../src/data/questions.json';
 import istqb from '../src/data/istqb.json';
@@ -79,8 +79,8 @@ describe('chấm điểm', () => {
     expect(isRight(q, [])).toBe(false);
   });
   it('quy đổi 100–1000', () => {
-    expect(scaled(0, 53)).toBe(100);
-    expect(scaled(53, 53)).toBe(1000);
+    expect(CERTS.ccdf.score(0, 53)).toBe(100);
+    expect(CERTS.ccdf.score(53, 53)).toBe(1000);
   });
 });
 
