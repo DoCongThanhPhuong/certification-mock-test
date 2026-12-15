@@ -16,7 +16,7 @@ export default function QuestionCard({
   showAnswer = false,
   actions,
 }) {
-  const showViStem = vi && !locked && Boolean(q.s);
+  const showViStem = vi && Boolean(q.s);
   const subMeta = [q.k, q.set ? `Đề ${q.set}` : ''].filter(Boolean).join(' · ');
   return (
     <article className="panel q-card">
@@ -25,7 +25,7 @@ export default function QuestionCard({
         <span className="tag">{domainName}</span>
         {subMeta && <span className="tag tag-sub">{subMeta}</span>}
         <span className="hint">{q.m > 1 ? `Chọn ${q.m} đáp án` : 'Chọn 1 đáp án'}</span>
-        {onToggleVi && !locked && (
+        {onToggleVi && (
           <button
             type="button"
             className="btn lang-toggle"

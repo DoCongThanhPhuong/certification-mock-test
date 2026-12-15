@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { isRight, pickAnswer, shuffle } from '../lib/exam.js';
 import { useVi } from '../lib/useVi.js';
 import QuestionCard from './QuestionCard.jsx';
@@ -8,7 +8,23 @@ export default function Study({ cert, bank, onMood }) {
   const DOMAIN_NAME = cert.domainName;
   const [cfg, setCfg] = useState({ dom: '', multi: false, shuffle: true });
   const [vi, setVi] = useVi(`prep.${cert.id}.study.vi`);
-  const [run, setRun] = useState(null); // {qs, i, pick, done}
+  const KEY = `prep.${cert.id}.study.run.v1`;
+  // Khôi phục bài đang làm; dữ liệu hỏng/cũ (id không còn trong bộ đề) thì bỏ qua.
+  const [run, setRun] = useState(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      const byId = new Map(bank.map((q) => [q.id, q]));
+      const qs = s.ids.map((id) => byId.get(id));
+      if (!qs.length || qs.some((q) => !q) || !(s.i >= 0 && s.i < qs.length) || typeof s.pick !== 'object' || typeof s.done !== 'object') return null;
+      return { qs, i: s.i, pick: s.pick, done: s.done };
+    } catch { return null; }
+  }); // {qs, i, pick, done}
+  useEffect(() => {
+    try {
+      if (run) localStorage.setItem(KEY, JSON.stringify({ ids: run.qs.map((q) => q.id), i: run.i, pick: run.pick, done: run.done }));
+      else localStorage.removeItem(KEY);
+    } catch { /* chế độ riêng tư: bỏ qua */ }
+  }, [KEY, run]);
 
   if (!run)
     return (
@@ -25,7 +41,7 @@ export default function Study({ cert, bank, onMood }) {
             </label>
             <label className="check"><input type="checkbox" checked={cfg.multi} onChange={(e) => setCfg({ ...cfg, multi: e.target.checked })} /> Chỉ câu nhiều đáp án ({bank.filter((q) => q.m > 1).length})</label>
             <label className="check"><input type="checkbox" checked={cfg.shuffle} onChange={(e) => setCfg({ ...cfg, shuffle: e.target.checked })} /> Xáo trộn thứ tự câu</label>
-            <label className="check"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện đề bằng tiếng Việt khi làm <span className="muted small">Đáp án và giải thích luôn có tiếng Việt.</span></label>
+            <label className="check"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện đề bằng tiếng Việt khi làm <span className="muted small">Bản dịch nằm ngay dưới câu hỏi và từng đáp án.</span></label>
           </div>
           <button className="btn primary lg" onClick={() => {
             const qs = bank.filter((q) => (!cfg.dom || q.d === cfg.dom) && (!cfg.multi || q.m > 1));

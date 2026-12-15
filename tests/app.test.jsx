@@ -144,8 +144,8 @@ describe('ISTQB', () => {
     await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
     await u.click(screen.getByText('Nộp bài'));
     expect(screen.getByText(/✓ Đạt/)).toBeTruthy();
-    expect(screen.getByText('Đáp án đúng (tiếng Việt)')).toBeTruthy();
-    expect(screen.getAllByText(`${q.a[0]}. ${q.o[q.a[0]]}`).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Đáp án đúng (tiếng Việt)')).toBeNull(); // không còn khối gom ở cuối
+    expect(screen.getAllByText(q.o[q.a[0]]).length).toBe(1); // chỉ còn bản dịch ngay dưới đáp án
     expect(screen.getByText(q.wc[q.a[0]])).toBeTruthy();
   });
 
@@ -159,9 +159,10 @@ describe('ISTQB', () => {
     expect(screen.getByText(q.s)).toBeTruthy();
     expect(screen.getByText(q.o[q.a[0]])).toBeTruthy();
     await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
-    expect(screen.queryByRole('button', { name: /Tiếng Việt:/ })).toBeNull();
     expect(screen.getByText('Đúng')).toBeTruthy();
-    expect(screen.getByText('Đáp án đúng (tiếng Việt)')).toBeTruthy();
+    expect(screen.queryByText('Đáp án đúng (tiếng Việt)')).toBeNull();
+    expect(screen.getByText(q.o[q.a[0]])).toBeTruthy(); // bản dịch vẫn ở ngay dưới đáp án sau khi chọn
+    expect(screen.getByText(q.s)).toBeTruthy();
     expect(screen.getByText(q.wc[q.a[0]])).toBeTruthy();
   });
 
@@ -312,6 +313,27 @@ describe('Mascot Bubu & Dudu', () => {
     const imgs = Array.from(bg.querySelectorAll('img.bubu-bg-art'));
     expect(imgs.length).toBeGreaterThanOrEqual(3);
     expect(imgs.every((img) => img.getAttribute('src')?.includes('mascot/'))).toBe(true);
+  });
+});
+
+describe('Ôn thi: lưu kết quả', () => {
+  it('khôi phục bài đang làm sau khi remount, tách theo chứng chỉ, và bỏ qua dữ liệu hỏng', async () => {
+    const u = userEvent.setup();
+    const bank = normalizeBank(questions).filter((x) => x.m === 1).slice(0, 5);
+    const q = bank[0];
+    const r = render(<Study cert={CERTS.ccdf} bank={bank} />);
+    await u.click(screen.getByLabelText(/Xáo trộn/));
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
+    r.unmount();
+    expect(localStorage.getItem('prep.istqb.study.run.v1')).toBeNull();
+    render(<Study cert={CERTS.ccdf} bank={bank} />);
+    expect(screen.getByText('Câu 1')).toBeTruthy();
+    expect(screen.getByText('Đúng 1/1')).toBeTruthy();
+    cleanup();
+    localStorage.setItem('prep.ccdf.study.run.v1', '{"ids":["nope"],"i":3}');
+    render(<Study cert={CERTS.ccdf} bank={bank} />);
+    expect(screen.getByText('Bắt đầu ôn')).toBeTruthy();
   });
 });
 

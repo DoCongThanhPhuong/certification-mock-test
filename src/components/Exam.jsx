@@ -30,7 +30,7 @@ function Setup({ cert, bank, vi, setVi, onStart }) {
           ))}
         </ul>
       </div>
-      <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Phần xem lại sau khi nộp luôn có đáp án và giải thích tiếng Việt.</span></label>
+      <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Bản dịch nằm ngay dưới câu hỏi và từng đáp án, cả khi xem lại.</span></label>
       {cert.id === 'istqb' && (
         <p className="panel small muted">Câu hỏi lấy từ 4 đề mẫu chính thức (A–D) của ISTQB, giữ nguyên bản gốc tiếng Anh kèm tùy chọn bản dịch tiếng Việt sát nghĩa. Đã bỏ các câu cần hình vẽ hoặc bảng quyết định vì không trích được từ PDF. © ISTQB®, dùng cho mục đích học tập phi thương mại.</p>
       )}
@@ -39,7 +39,7 @@ function Setup({ cert, bank, vi, setVi, onStart }) {
   );
 }
 
-function Result({ cert, qs, ans, left, onRestart }) {
+function Result({ cert, qs, ans, left, onRestart, vi, setVi }) {
   const { pass: PASS, max, domains, domainName } = cert;
   const [onlyWrong, setOnlyWrong] = useState(false);
   const ok = qs.filter((q) => isRight(q, ans[q.id])).length;
@@ -80,6 +80,8 @@ function Result({ cert, qs, ans, left, onRestart }) {
           domainName={domainName[q.d]}
           picked={ans[q.id] || []}
           locked
+          vi={vi}
+          onToggleVi={() => setVi((v) => !v)}
           showAnswer
           right={isRight(q, ans[q.id])}
         />
@@ -122,7 +124,7 @@ export default function Exam({ cert, bank, onMood }) {
 
   const start = () => { deadline.current = Date.now() + minutes * 60000; setQs(buildExam(bank, cert.domains)); setI(0); setAns({}); setFlag(new Set()); setLeft(minutes * 60); setPhase('run'); onMood?.('study'); };
   if (phase === 'setup') return <Setup cert={cert} bank={bank} vi={vi} setVi={setVi} onStart={start} />;
-  if (phase === 'result') return <Result cert={cert} qs={qs} ans={ans} left={left} onRestart={() => { setPhase('setup'); onMood?.('study'); }} />;
+  if (phase === 'result') return <Result cert={cert} qs={qs} ans={ans} left={left} vi={vi} setVi={setVi} onRestart={() => { setPhase('setup'); onMood?.('study'); }} />;
 
   const q = qs[i], picked = ans[q.id] || [];
   const answered = qs.filter((x) => ans[x.id]?.length).length;
