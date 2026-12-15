@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { isRight, pickAnswer, shuffle } from '../lib/exam.js';
 import { useVi } from '../lib/useVi.js';
 import QuestionCard from './QuestionCard.jsx';
-import QuestionNav from './QuestionNav.jsx';
+import QuestionNav, { HIST } from './QuestionNav.jsx';
+import Review from './Review.jsx';
 
 export default function Study({ cert, bank, onMood }) {
   const DOMAIN_NAME = cert.domainName;
@@ -19,19 +20,24 @@ export default function Study({ cert, bank, onMood }) {
       return { qs, i: s.i, pick: s.pick, done: s.done };
     } catch { return null; }
   }); // {qs, i, pick, done}
-  // Câu đã ôn (id ổn định, theo chứng chỉ): sống lâu hơn lượt ôn, "Đổi bộ câu" không xóa.
-  const SEEN = `prep.${cert.id}.study.seen.v1`;
-  const [seen, setSeen] = useState(() => {
-    try { const a = JSON.parse(localStorage.getItem(SEEN)); return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []); } catch { return new Set(); }
-  });
-  useEffect(() => { // gồm cả câu đã trả lời trong lượt lưu từ bản cũ
+  // Lịch sử theo id câu, theo chứng chỉ; sống lâu hơn lượt ôn, "Đổi bộ câu" không xóa.
+  // SEEN: id đã làm (định dạng cũ, giữ nguyên). RES: id -> đúng/sai lần gần nhất. Có trong SEEN mà thiếu trong RES = đã làm, chưa rõ đúng/sai.
+  const SEEN = `prep.${cert.id}.study.seen.v1`, RES = `prep.${cert.id}.study.result.v1`;
+  const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const [seen, setSeen] = useState(() => { const a = load(SEEN); return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []); });
+  const [res, setRes] = useState(() => { const o = load(RES); return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'boolean')) : {}; });
+  useEffect(() => { // câu đã trả lời trong lượt (gồm lượt lưu từ bản cũ) vào lịch sử; chỉ chạy khi lượt đổi nên không ghi đè kết quả làm lại
     if (!run) return;
-    const add = run.qs.filter((q) => run.done[q.id] && !seen.has(q.id)).map((q) => q.id);
-    if (add.length) setSeen(new Set([...seen, ...add]));
-  }, [run, seen]);
+    const got = run.qs.filter((q) => run.done[q.id]);
+    if (!got.length) return;
+    setSeen((s) => (got.every((q) => s.has(q.id)) ? s : new Set([...s, ...got.map((q) => q.id)])));
+    setRes((r) => ({ ...r, ...Object.fromEntries(got.map((q) => [q.id, isRight(q, run.pick[q.id])])) }));
+  }, [run]);
   useEffect(() => {
-    try { localStorage.setItem(SEEN, JSON.stringify([...seen])); } catch { /* chế độ riêng tư: bỏ qua */ }
-  }, [SEEN, seen]);
+    try { localStorage.setItem(SEEN, JSON.stringify([...seen])); localStorage.setItem(RES, JSON.stringify(res)); } catch { /* chế độ riêng tư: bỏ qua */ }
+  }, [SEEN, RES, seen, res]);
+  const hist = (q) => (res[q.id] === true ? 'ok' : res[q.id] === false ? 'no' : seen.has(q.id) || q.id in res ? 'done' : '');
+  const [rev, setRev] = useState(null); // {kind: 'wrong'|'done', qs}
   useEffect(() => {
     try {
       if (run) localStorage.setItem(KEY, JSON.stringify({ ids: run.qs.map((q) => q.id), i: run.i, pick: run.pick, done: run.done }));
@@ -40,8 +46,11 @@ export default function Study({ cert, bank, onMood }) {
   }, [KEY, run]);
 
   const pool = bank.filter((q) => (!cfg.dom || q.d === cfg.dom) && (!cfg.multi || q.m > 1));
-  const nSeen = bank.filter((q) => seen.has(q.id)).length;
+  const nSeen = bank.filter(hist).length, nWrong = bank.filter((q) => res[q.id] === false).length;
   const sizes = [10, 20, 50, 100].filter((n) => n < pool.length);
+  const fresh = pool.filter((q) => !hist(q)); // chưa làm trong bộ lọc
+  const want = sizes.includes(+cfg.n) ? +cfg.n : 0; // 0 = Tất cả
+  if (rev) return <Review {...rev} hist={hist} onResult={(id, ok) => setRes((r) => ({ ...r, [id]: ok }))} vi={vi} setVi={setVi} domainName={DOMAIN_NAME} onBack={() => setRev(null)} onMood={onMood} />;
   if (!run)
     return (
       <div className="stack">
@@ -65,14 +74,28 @@ export default function Study({ cert, bank, onMood }) {
             <label className="check"><input type="checkbox" checked={cfg.shuffle} onChange={(e) => setCfg({ ...cfg, shuffle: e.target.checked })} /> Xáo trộn thứ tự câu</label>
             <label className="check"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện đề bằng tiếng Việt khi làm <span className="muted small">Bản dịch nằm ngay dưới câu hỏi và từng đáp án.</span></label>
           </div>
-          <button className="btn primary lg" onClick={() => {
-            const n = sizes.includes(+cfg.n) ? +cfg.n : pool.length;
-            // chưa ôn lên trước, hết mới lấy câu đã ôn; chọn xong mới xếp lại thứ tự
-            const pick = new Set([...shuffle(pool.filter((q) => !seen.has(q.id))), ...shuffle(pool.filter((q) => seen.has(q.id)))].slice(0, n));
+          {want > 0 && (
+            <p className="muted small" role="status">
+              {!fresh.length ? 'Bạn đã làm hết các câu trong bộ lọc này. Chọn "Tất cả" để làm lại, hoặc dùng mục Xem lại bên dưới.'
+                : fresh.length < want ? `Chỉ còn ${fresh.length} câu chưa làm trong bộ lọc, sẽ lấy hết ${fresh.length} câu.`
+                : `Lấy ${want} trong ${fresh.length} câu chưa làm.`}
+            </p>
+          )}
+          <button className="btn primary lg" disabled={want > 0 && !fresh.length} onClick={() => {
+            // số câu cụ thể: chỉ câu chưa làm, không bù bằng câu đã làm; Tất cả: mọi câu trong bộ lọc
+            const pick = new Set(want ? shuffle(fresh).slice(0, want) : pool);
             const qs = pool.filter((q) => pick.has(q));
             setRun({ qs: cfg.shuffle ? shuffle(qs) : qs, i: 0, pick: {}, done: {} });
             onMood?.('study');
           }}>Bắt đầu ôn</button>
+        </div>
+        <div className="panel">
+          <h3>Xem lại</h3>
+          <p className="muted small">Xem đáp án và giải thích của câu đã làm; câu sai có thể làm lại. Chỉ xem thì không đổi kết quả đã lưu.</p>
+          <div className="row">
+            <button className="btn" onClick={() => setRev({ kind: 'wrong', qs: bank.filter((q) => res[q.id] === false) })}>Câu sai ({nWrong})</button>
+            <button className="btn" onClick={() => setRev({ kind: 'done', qs: bank.filter(hist) })}>Câu đã làm ({nSeen})</button>
+          </div>
         </div>
       </div>
     );
@@ -97,6 +120,7 @@ export default function Study({ cert, bank, onMood }) {
           <progress max={qs.length} value={nDone} aria-label={`Đã làm ${nDone} trên ${qs.length} câu`} />
           <span className="num">Đúng {nOk}/{nDone}</span>
         </div>
+        {!locked && hist(q) && <div><span className="hint" role="status">{HIST[hist(q)]}</span></div>}
         <QuestionCard
           q={q}
           domainName={DOMAIN_NAME[q.d]}
@@ -134,7 +158,7 @@ export default function Study({ cert, bank, onMood }) {
       <aside className="side">
         <div className="panel">
           <h3>Danh sách câu</h3>
-          <QuestionNav items={qs.map((x) => (done[x.id] ? (isRight(x, pick[x.id]) ? 'ok' : 'no') : ''))} cur={i} onGo={(n) => set({ i: n })} legend="Xanh: đúng. Đỏ: sai." />
+          <QuestionNav items={qs.map((x) => (done[x.id] ? (isRight(x, pick[x.id]) ? 'ok' : 'no') : ''))} hist={qs.map((x) => (done[x.id] ? '' : hist(x)))} cur={i} onGo={(n) => set({ i: n })} legend="Xanh: đúng. Đỏ: sai (lượt này). Ký hiệu góc ô, câu chưa làm lượt này: ✓ lần trước đúng, ✗ lần trước sai, • đã làm trước đó." />
         </div>
       </aside>
     </div>

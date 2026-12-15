@@ -416,8 +416,11 @@ describe('Ôn thi: chọn số câu và câu đã ôn', () => {
     render(<Study cert={CERTS.ccdf} bank={b} />);
     expect(screen.getByText(/đã ôn 3\/12/)).toBeTruthy();
     await u.selectOptions(screen.getByLabelText('Số câu ôn'), '10');
+    expect(screen.getByText(/Chỉ còn 9 câu chưa làm/)).toBeTruthy();
     await u.click(screen.getByText('Bắt đầu ôn'));
-    expect(JSON.parse(localStorage.getItem('prep.ccdf.study.run.v1')).ids.filter((id) => ids.includes(id)).length).toBe(1); // 9 chưa ôn + 1 đã ôn
+    const run = JSON.parse(localStorage.getItem('prep.ccdf.study.run.v1')).ids;
+    expect(run.length).toBe(9); // chỉ câu chưa làm, không bù bằng câu đã làm
+    expect(run.filter((id) => ids.includes(id)).length).toBe(0);
   });
   it('lượt lưu từ bản cũ tính là đã ôn; dữ liệu seen hỏng không làm vỡ', () => {
     const b = bank();
@@ -426,6 +429,81 @@ describe('Ôn thi: chọn số câu và câu đã ôn', () => {
     render(<Study cert={CERTS.ccdf} bank={b} />);
     expect(screen.getByText('Câu 1')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('prep.ccdf.study.seen.v1'))).toEqual([b[1].id]);
+  });
+});
+
+describe('Ôn thi: xem lại, câu chưa làm, đánh dấu', () => {
+  const bank = () => normalizeBank(questions).filter((x) => x.m === 1 && !/[`*_\\]/.test(x.oo[x.a[0]])).slice(0, 12);
+  const wrongKey = (q) => Object.keys(q.oo).find((k) => !q.a.includes(k));
+  const SEEN = 'prep.ccdf.study.seen.v1', RES = 'prep.ccdf.study.result.v1';
+  it('dữ liệu cũ: seen.v1 giữ nguyên, câu không rõ đúng/sai là "đã làm", lượt cũ cho đúng/sai; result hỏng không vỡ', () => {
+    const b = bank();
+    localStorage.setItem(SEEN, JSON.stringify([b[0].id, b[1].id]));
+    localStorage.setItem('prep.ccdf.study.run.v1', JSON.stringify({ ids: [b[1].id, b[2].id], i: 0, pick: { [b[1].id]: [wrongKey(b[1])], [b[2].id]: b[2].a }, done: { [b[1].id]: true, [b[2].id]: true } }));
+    localStorage.setItem(RES, '[1,2]');
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    expect(screen.getByText('Câu 1')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(SEEN)).sort()).toEqual([b[0].id, b[1].id, b[2].id].sort());
+    expect(JSON.parse(localStorage.getItem(RES))).toEqual({ [b[1].id]: false, [b[2].id]: true }); // b[0]: đã làm, không đoán
+  });
+  it('chỉ lấy câu chưa làm: còn ít hơn số chọn thì lấy hết; hết câu thì báo và không bắt đầu', async () => {
+    const u = userEvent.setup(), b = bank();
+    localStorage.setItem(SEEN, JSON.stringify(b.slice(0, 5).map((x) => x.id)));
+    const r = render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.selectOptions(screen.getByLabelText('Số câu ôn'), '10');
+    expect(screen.getByText(/Chỉ còn 7 câu chưa làm/)).toBeTruthy();
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    expect(screen.getByText('/7')).toBeTruthy();
+    r.unmount(); localStorage.removeItem('prep.ccdf.study.run.v1');
+    localStorage.setItem(SEEN, JSON.stringify(b.map((x) => x.id)));
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.selectOptions(screen.getByLabelText('Số câu ôn'), '10');
+    expect(screen.getByText(/đã làm hết/)).toBeTruthy();
+    expect(screen.getByText('Bắt đầu ôn').disabled).toBe(true);
+    expect(localStorage.getItem('prep.ccdf.study.run.v1')).toBeNull();
+  });
+  it('chọn Tất cả: đủ mọi câu, đánh dấu câu sai/đã làm trước đó bằng nhãn; không lộ đáp án', async () => {
+    const u = userEvent.setup(), b = bank();
+    localStorage.setItem(SEEN, JSON.stringify([b[0].id, b[1].id]));
+    localStorage.setItem(RES, JSON.stringify({ [b[0].id]: false }));
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.click(screen.getByLabelText(/Xáo trộn/));
+    await u.click(screen.getByText('Bắt đầu ôn'));
+    expect(screen.getByText('/12')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Câu 1, lần trước: sai' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Câu 2, đã làm trước đó' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Câu 3' })).toBeTruthy();
+    expect(screen.getAllByText('Lần trước: sai').length).toBe(1); // trong câu đang mở
+    expect(screen.queryByText(/Đáp án đúng:/)).toBeNull();
+  });
+  it('xem lại: đếm, xem không đổi kết quả, làm lại đúng thì ra khỏi câu sai, làm lại sai thì còn', async () => {
+    const u = userEvent.setup(), b = bank();
+    localStorage.setItem(SEEN, JSON.stringify([b[0].id, b[1].id, b[2].id]));
+    const res = { [b[0].id]: false, [b[1].id]: false, [b[2].id]: true };
+    localStorage.setItem(RES, JSON.stringify(res));
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.click(screen.getByRole('button', { name: 'Câu đã làm (3)' }));
+    expect(screen.getByText(/Đáp án đúng:/)).toBeTruthy(); // xem câu đã làm kèm đáp án
+    await u.click(screen.getByRole('button', { name: '← Quay lại chọn bộ câu' }));
+    expect(JSON.parse(localStorage.getItem(RES))).toEqual(res);
+    await u.click(screen.getByRole('button', { name: 'Câu sai (2)' }));
+    await u.click(screen.getByText('Làm lại câu này'));
+    await u.click(screen.getByText(b[0].oo[wrongKey(b[0])], { exact: false })); // làm lại sai: vẫn sai
+    expect(JSON.parse(localStorage.getItem(RES))[b[0].id]).toBe(false);
+    await u.click(screen.getByRole('button', { name: 'Câu sau →' }));
+    await u.click(screen.getByText('Làm lại câu này'));
+    await u.click(screen.getByText(b[1].oo[b[1].a[0]], { exact: false })); // làm lại đúng
+    expect(screen.getByText(/ra khỏi danh sách câu sai/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: '← Quay lại chọn bộ câu' }));
+    expect(screen.getByRole('button', { name: 'Câu sai (1)' })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(RES))[b[1].id]).toBe(true);
+  });
+  it('xem lại trống: báo rõ; kết quả riêng từng chứng chỉ', async () => {
+    const u = userEvent.setup(), b = bank();
+    localStorage.setItem('prep.istqb.study.result.v1', JSON.stringify({ [b[0].id]: false }));
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.click(screen.getByRole('button', { name: 'Câu sai (0)' }));
+    expect(screen.getByText(/Chưa có câu sai nào/)).toBeTruthy();
   });
 });
 

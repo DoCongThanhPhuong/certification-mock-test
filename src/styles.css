@@ -471,6 +471,11 @@ mark{background:var(--mark);color:inherit;padding:0 3px;border-radius:4px}
 .qn.done{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-deep)}
 .qn.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
 .qn.no{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.qn{position:relative}
+.qn[class*=" h-"]::after{position:absolute;top:0;right:3px;font:700 .8rem/1.2 var(--mono)}
+.qn.h-ok::after{content:'✓';color:var(--ok)}
+.qn.h-no::after{content:'✗';color:var(--bad)}
+.qn.h-done::after{content:'•';color:var(--brand-deep)}
 .qn.flag{box-shadow:inset 0 -4px var(--warn)}
 .qn[aria-current=step]{outline:2px solid var(--brand-hover);outline-offset:1px}
 .qn:focus-visible{outline-offset:1px}
