@@ -15,7 +15,7 @@ export default function Study({ cert, bank, onMood }) {
       const s = JSON.parse(localStorage.getItem(KEY));
       const byId = new Map(bank.map((q) => [q.id, q]));
       const qs = s.ids.map((id) => byId.get(id));
-      if (!qs.length || qs.some((q) => !q) || !(s.i >= 0 && s.i < qs.length) || typeof s.pick !== 'object' || typeof s.done !== 'object') return null;
+      if (!qs.length || qs.some((q) => !q) || !(s.i >= 0 && s.i < qs.length) || !s.pick || !s.done) return null;
       return { qs, i: s.i, pick: s.pick, done: s.done };
     } catch { return null; }
   }); // {qs, i, pick, done}

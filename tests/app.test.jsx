@@ -397,7 +397,7 @@ describe('Hiển thị đồng bộ & định dạng nội dung (RichText + Ques
 });
 
 describe('Ôn thi: chọn số câu và câu đã ôn', () => {
-  const bank = () => normalizeBank(questions).filter((x) => x.m === 1).slice(0, 12);
+  const bank = () => normalizeBank(questions).filter((x) => x.m === 1 && !/[`*_\\]/.test(x.oo[x.a[0]])).slice(0, 12); // chữ thuần: getByText khớp đúng
   it('chọn số câu, lưu câu đã ôn qua Đổi bộ câu/remount, lượt mới ưu tiên câu chưa ôn', async () => {
     const u = userEvent.setup();
     const b = bank();

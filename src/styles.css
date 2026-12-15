@@ -482,15 +482,10 @@ progress::-moz-progress-bar{background:linear-gradient(90deg,var(--brand) 0%,var
 .callout.tip{border-left-color:var(--warn);background:var(--warn-soft);color:var(--ink)}
 .callout+.callout{margin-top:var(--s3)}
 .callout-title{margin-bottom:var(--s1);font-family:var(--font-display)}
-.callout-opts{margin-top:var(--s1);display:grid;gap:var(--s1)}
 details{margin:var(--s3) 0}
 summary{cursor:pointer;color:var(--ink-2);font-family:var(--font-display);font-weight:700}
 mark{background:var(--mark);color:inherit;padding:0 3px;border-radius:4px}
 
-.vi-details{margin:var(--s3) 0 0;padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:var(--r1);background:var(--bg-2)}
-.vi-details[open]>summary{margin-bottom:var(--s3)}
-.vi-opt-list{display:grid;gap:var(--s1);margin-top:var(--s2);font-size:.95rem}
-.vi-opt-item{line-height:1.48}
 .lo-meta{margin:var(--s3) 0 0}
 
 /* ===== Điều hướng câu ===== */
