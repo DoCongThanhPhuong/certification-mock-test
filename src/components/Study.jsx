@@ -91,9 +91,10 @@ export default function Study({ cert, bank, onMood }) {
         </div>
         <div className="panel">
           <h3>Xem lại</h3>
-          <p className="muted small">Xem đáp án và giải thích của câu đã làm; câu sai có thể làm lại. Chỉ xem thì không đổi kết quả đã lưu.</p>
+          <p className="muted small">Xem đáp án và giải thích của câu đã làm; câu sai có thể làm lại (đáp án ẩn đến khi bạn chọn). Chỉ xem thì không đổi kết quả đã lưu.</p>
           <div className="row">
-            <button className="btn" onClick={() => setRev({ kind: 'wrong', qs: bank.filter((q) => res[q.id] === false) })}>Câu sai ({nWrong})</button>
+            <button className="btn primary" disabled={!nWrong} onClick={() => { setRun({ qs: shuffle(bank.filter((q) => res[q.id] === false)), i: 0, pick: {}, done: {} }); onMood?.('study'); }}>Làm lại câu sai ({nWrong})</button>
+            <button className="btn" onClick={() => setRev({ kind: 'wrong', qs: bank.filter((q) => res[q.id] === false) })}>Xem lại câu sai ({nWrong})</button>
             <button className="btn" onClick={() => setRev({ kind: 'done', qs: bank.filter(hist) })}>Câu đã làm ({nSeen})</button>
           </div>
         </div>
@@ -115,7 +116,8 @@ export default function Study({ cert, bank, onMood }) {
   return (
     <div className="split">
       <div className="stack">
-        <div className="statusbar">
+        <div className="statusbar nav">
+          <button className="btn" aria-label="Quay lại chọn bộ câu" title="Quay lại chọn bộ câu" onClick={() => { setRun(null); onMood?.('study'); }}>←</button>
           <span><b>Câu {i + 1}</b>/{qs.length}</span>
           <progress max={qs.length} value={nDone} aria-label={`Đã làm ${nDone} trên ${qs.length} câu`} />
           <span className="num">Đúng {nOk}/{nDone}</span>
@@ -152,7 +154,6 @@ export default function Study({ cert, bank, onMood }) {
           <button className="btn" disabled={!i} onClick={() => set({ i: i - 1 })}>← Câu trước</button>
           <button className="btn primary" disabled={i >= qs.length - 1} onClick={() => set({ i: i + 1 })}>Câu sau →</button>
           <span className="grow" />
-          <button className="btn" onClick={() => { setRun(null); onMood?.('study'); }}>Đổi bộ câu</button>
         </div>
       </div>
       <aside className="side">

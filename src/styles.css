@@ -339,6 +339,7 @@ progress::-moz-progress-bar{background:linear-gradient(90deg,var(--brand) 0%,var
   top:calc(var(--s2) + var(--top-h,112px));
   z-index:5;
 }
+.statusbar.nav{grid-template-columns:auto auto 1fr auto}
 .statusbar progress{min-width:60px}
 .timer{font:700 1.15rem var(--mono);color:var(--brand-hover)}
 .timer.low{color:var(--bad)}

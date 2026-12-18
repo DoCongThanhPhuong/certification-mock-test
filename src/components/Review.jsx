@@ -9,7 +9,7 @@ import AnswerPanel from './AnswerPanel.jsx';
 export default function Review({ qs, kind, hist, onResult, vi, setVi, domainName, onBack, onMood }) {
   const [i, setI] = useState(0);
   const [re, setRe] = useState(null); // lượt làm lại câu sai: {id, picked, locked}
-  const back = <button className="btn" onClick={onBack}>← Quay lại chọn bộ câu</button>;
+  const back = <button className="btn" aria-label="Quay lại chọn bộ câu" title="Quay lại chọn bộ câu" onClick={onBack}>←</button>;
   if (!qs.length)
     return (
       <div className="panel stack">
@@ -34,7 +34,8 @@ export default function Review({ qs, kind, hist, onResult, vi, setVi, domainName
   return (
     <div className="split">
       <div className="stack">
-        <div className="statusbar">
+        <div className="statusbar nav">
+          {back}
           <span><b>{kind === 'wrong' ? 'Câu sai' : 'Câu đã làm'}</b> · Câu {i + 1}/{qs.length}</span>
           <span />
           <span className="num">{kind === 'wrong' ? `Còn ${nWrong} câu sai` : `${qs.length} câu`}</span>
