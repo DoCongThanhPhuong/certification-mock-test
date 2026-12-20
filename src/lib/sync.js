@@ -1,7 +1,7 @@
 // Gộp tiến độ giữa các thiết bị. Mỗi mục: "<khoá localStorage>\u0001<id>" -> {v, t}; v=null là đã xoá. Giữ bản có t mới nhất.
 const SEP = '\u0001';
 const CODE_KEY = 'prep.sync.code.v1', META_KEY = 'prep.sync.meta.v1';
-export const isSynced = (k) => /^prep\..+\.study\.(seen|result)\.v1$/.test(k) || k === 'ccdf.vocab.known.v1';
+export const isSynced = (k) => /^prep\..+\.(study\.(seen|result)|exam\.history)\.v1$/.test(k) || k === 'ccdf.vocab.known.v1';
 
 export const newCode = () => { // 24 byte ngẫu nhiên -> 32 ký tự base64url
   const b = crypto.getRandomValues(new Uint8Array(24));
@@ -17,7 +17,7 @@ export function merge(a = {}, b = {}) {
   return out;
 }
 
-// Đọc localStorage -> {mục: giá trị}. seen là mảng id (giá trị true), result/known là map id -> giá trị.
+// Lịch sử thi thử là map id lượt -> bản ghi, gộp như result. Đọc localStorage -> {mục: giá trị}. seen là mảng id (giá trị true), result/known là map id -> giá trị.
 export function flatten(ls) {
   const cur = {};
   for (let i = 0; i < ls.length; i++) {

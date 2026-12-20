@@ -150,10 +150,9 @@ export default function Study({ cert, bank, onMood }) {
             ) : null
           }
         />
-        <div className="row">
+        <div className="row navbar">
           <button className="btn" disabled={!i} onClick={() => set({ i: i - 1 })}>← Câu trước</button>
           <button className="btn primary" disabled={i >= qs.length - 1} onClick={() => set({ i: i + 1 })}>Câu sau →</button>
-          <span className="grow" />
         </div>
       </div>
       <aside className="side">

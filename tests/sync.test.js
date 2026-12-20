@@ -45,3 +45,21 @@ describe('đồng bộ', () => {
     expect(newCode()).not.toBe(c);
   });
 });
+
+describe('lịch sử thi thử', () => {
+  const H = 'prep.ccdf.exam.history.v1';
+  it('gộp theo từng lượt giữa hai máy, không mất lượt nào', () => {
+    const A = fakeLS({ [H]: '{"a":{"t":1,"score":700}}' }), B = fakeLS({ [H]: '{"b":{"t":2,"score":800}}' });
+    const all = merge(scan(A, {}, 10).items, scan(B, {}, 20).items);
+    apply(A, all);
+    expect(Object.keys(JSON.parse(A.d[H])).sort()).toEqual(['a', 'b']);
+  });
+  it('addRun chỉ giữ MAX_RUNS lượt mới nhất', async () => {
+    const { addRun, MAX_RUNS } = await import('../src/lib/exam.js');
+    let r = {};
+    for (let t = 1; t <= MAX_RUNS + 5; t++) r = addRun(r, { t }, `r${t}`);
+    expect(Object.keys(r)).toHaveLength(MAX_RUNS);
+    expect(r[`r${MAX_RUNS + 5}`]).toBeTruthy();
+    expect(r.r1).toBeUndefined();
+  });
+});

@@ -56,11 +56,10 @@ export default function Review({ qs, kind, hist, onResult, vi, setVi, domainName
             </div>
           ) : retry.locked && h === 'ok' && kind === 'wrong' ? <p className="muted" role="status">Đã làm lại đúng: câu này ra khỏi danh sách câu sai.</p> : null}
         />
-        <div className="row">
+        <div className="row navbar">
           <button className="btn" disabled={!i} onClick={() => go(i - 1)}>← Câu trước</button>
           <button className="btn primary" disabled={i >= qs.length - 1} onClick={() => go(i + 1)}>Câu sau →</button>
-          {h === 'no' && (!retry || retry.locked) && <button className="btn" onClick={() => setRe({ id: q.id, picked: [], locked: false })}>Làm lại câu này</button>}
-          <span className="grow" />
+          {h === 'no' && (!retry || retry.locked) && <button className="btn ghost" onClick={() => setRe({ id: q.id, picked: [], locked: false })}>Làm lại câu này</button>}
           {back}
         </div>
       </div>

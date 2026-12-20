@@ -103,6 +103,13 @@ describe('Thi thử', () => {
     await u.click(within(exam).getByText('Nộp bài'));
     expect(within(exam).getByText(/Chưa đạt/)).toBeTruthy();
     expect(within(exam).getAllByText(/Đáp án đúng:/).length).toBe(53);
+    const runs = Object.values(JSON.parse(localStorage.getItem('prep.ccdf.exam.history.v1')));
+    expect(runs).toHaveLength(1);
+    expect(Object.keys(runs[0].w)).toHaveLength(53);
+    await u.click(within(exam).getByText('Làm đề mới'));
+    expect(within(exam).getByText(/Lịch sử thi thử/)).toBeTruthy();
+    await u.click(within(exam).getByText(/Xem câu sai \(53\)/));
+    expect(within(exam).getAllByText(/Đáp án đúng:/).length).toBe(53);
   });
 });
 

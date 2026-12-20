@@ -78,10 +78,13 @@ export default function App() {
             <span className="logo" aria-hidden="true">{cert.logo}</span>
             <div><h1 className="brand-t">{cert.short} Prep</h1><span className="muted small sub">{cert.name}</span></div>
           </div>
+          <div className="top-r">
+            <SyncBadge sync={sync} />
           <div className="certs" role="group" aria-label="Chọn nhóm chứng chỉ">
             {GROUPS.map(([g, label]) => (
               <button key={g} className="btn" aria-pressed={cert.group === g} onClick={() => cert.group !== g && go(Object.values(CERTS).find((c) => c.group === g).id, 'exam')}>{label}</button>
             ))}
+          </div>
           </div>
           <div className="subs" role="group" aria-label="Chọn chứng chỉ">
             <span className="subs-l" aria-hidden="true">{GROUPS.find(([g]) => g === cert.group)[1]} ›</span>
@@ -94,7 +97,6 @@ export default function App() {
               <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
             ))}
           </nav>}
-          <SyncBadge sync={sync} />
         </div>
       </header>
       <main className="shell" key={epoch}>

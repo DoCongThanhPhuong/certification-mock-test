@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildExam, fmtTime, isRight, pickAnswer } from '../lib/exam.js';
+import { HIST_KEY, addRun, buildExam, fmtTime, isRight, loadRuns, pickAnswer } from '../lib/exam.js';
 import { useVi } from '../lib/useVi.js';
 import QuestionCard from './QuestionCard.jsx';
 import QuestionNav from './QuestionNav.jsx';
@@ -22,7 +22,38 @@ function Timer({ deadline, onExpire }) {
   return <span className={`timer ${left < 600 ? 'low' : ''}`} role="timer" aria-label="Thời gian còn lại">{fmtTime(left)}</span>;
 }
 
-function Setup({ cert, bank, vi, setVi, onStart }) {
+function History({ cert, runs, onReview }) {
+  const list = Object.entries(runs).sort((a, b) => b[1].t - a[1].t);
+  if (!list.length) return null;
+  const best = Math.max(...list.map(([, r]) => r.score));
+  return (
+    <div className="panel">
+      <h3>Lịch sử thi thử <span className="muted small">· {list.length} lượt · điểm cao nhất {best}/{cert.max}</span></h3>
+      <ul className="runs">
+        {list.slice(0, 5).map(([id, r]) => (
+          <li key={id}>
+            <span>{new Date(r.t).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</span>
+            <b className={r.pass ? 'ok' : 'no'}>{r.score}/{cert.max} {r.pass ? '✓ Đạt' : '✗ Chưa đạt'}</b>
+            <span className="muted small">{r.ok}/{r.n} câu · {fmtTime(r.secs)}</span>
+            <button className="btn sm" disabled={!Object.keys(r.w || {}).length} onClick={() => onReview(r)}>Xem câu sai ({Object.keys(r.w || {}).length})</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function WrongReview({ cert, bank, run, vi, setVi, onBack }) {
+  const qs = bank.filter((q) => run.w[q.id]);
+  return (
+    <div className="stack">
+      <div className="row"><button className="btn" onClick={onBack}>← Quay lại</button><span className="muted small">Lượt {new Date(run.t).toLocaleString('vi-VN')}: {qs.length} câu sai</span></div>
+      {qs.map((q, n) => <QuestionCard key={q.id} q={q} number={n + 1} domainName={cert.domainName[q.d]} picked={run.w[q.id]} locked vi={vi} onToggleVi={() => setVi((v) => !v)} showAnswer right={false} />)}
+    </div>
+  );
+}
+
+function Setup({ cert, bank, vi, setVi, onStart, runs, onReview }) {
   const { total, minutes, pass, max, domains } = cert;
   return (
     <div className="stack">
@@ -52,6 +83,7 @@ function Setup({ cert, bank, vi, setVi, onStart }) {
       {cert.id === 'istqb' && (
         <p className="panel small muted">Nguồn: đề mẫu chính thức A–D của ISTQB (© ISTQB®, dùng phi thương mại), đề mẫu ASTQB #3–#4 (© ASTQB) và đề mẫu ISTQB syllabus v3.1 (bộ riêng). Mỗi câu ghi rõ nguồn ở thẻ câu hỏi. Giữ nguyên bản gốc tiếng Anh kèm bản dịch tiếng Việt sát nghĩa. Đã bỏ các câu cần hình vẽ hoặc bảng mà PDF không trích được. Chỉ dùng cho học tập cá nhân.</p>
       )}
+      <History cert={cert} runs={runs} onReview={onReview} />
       <div className="cta"><button className="btn primary lg" onClick={onStart}>Bắt đầu làm bài</button></div>
     </div>
   );
@@ -118,6 +150,8 @@ export default function Exam({ cert, bank, onMood }) {
   const [flag, setFlag] = useState(() => new Set());
   const [left, setLeft] = useState(minutes * 60);
   const deadline = useRef(0);
+  const [runs, setRuns] = useState(() => loadRuns(cert.id));
+  const [review, setReview] = useState(null);
 
   useEffect(() => {
     if (phase !== 'run') return;
@@ -130,11 +164,17 @@ export default function Exam({ cert, bank, onMood }) {
   useEffect(() => {
     if (phase !== 'result' || !qs.length) return;
     const ok = qs.filter((q) => isRight(q, ans[q.id])).length;
-    onMood?.(cert.score(ok, qs.length) >= cert.pass ? 'celebrate' : 'wrong');
+    const score = cert.score(ok, qs.length);
+    onMood?.(score >= cert.pass ? 'celebrate' : 'wrong');
+    const w = Object.fromEntries(qs.filter((q) => !isRight(q, ans[q.id])).map((q) => [q.id, ans[q.id] || []]));
+    const next = addRun(loadRuns(cert.id), { t: Date.now(), score, ok, n: qs.length, pass: score >= cert.pass, secs: minutes * 60 - left, w });
+    setRuns(next);
+    try { localStorage.setItem(HIST_KEY(cert.id), JSON.stringify(next)); } catch { /* chế độ riêng tư: bỏ qua */ }
   }, [phase]);
 
   const start = () => { deadline.current = Date.now() + minutes * 60000; setQs(buildExam(bank, cert.domains)); setI(0); setAns({}); setFlag(new Set()); setLeft(minutes * 60); setPhase('run'); onMood?.('study'); };
-  if (phase === 'setup') return <Setup cert={cert} bank={bank} vi={vi} setVi={setVi} onStart={start} />;
+  if (phase === 'setup' && review) return <WrongReview cert={cert} bank={bank} run={review} vi={vi} setVi={setVi} onBack={() => setReview(null)} />;
+  if (phase === 'setup') return <Setup cert={cert} bank={bank} vi={vi} setVi={setVi} onStart={start} runs={runs} onReview={setReview} />;
   if (phase === 'result') return <Result cert={cert} qs={qs} ans={ans} left={left} vi={vi} setVi={setVi} onRestart={() => { setPhase('setup'); onMood?.('study'); }} />;
 
   const q = qs[i], picked = ans[q.id] || [];
@@ -162,11 +202,12 @@ export default function Exam({ cert, bank, onMood }) {
           onToggleOption={toggle}
         />
         <div className="row">
+          <button className="btn ghost" aria-pressed={flag.has(q.id)} onClick={() => setFlag((f) => { const n = new Set(f); n.has(q.id) ? n.delete(q.id) : n.add(q.id); return n; })}>{flag.has(q.id) ? '⚑ Bỏ đánh dấu' : '⚐ Đánh dấu xem lại'}</button>
+        </div>
+        <div className="row navbar">
           <button className="btn" disabled={!i} onClick={() => setI(i - 1)}>← Câu trước</button>
-          <button className="btn" disabled={i >= qs.length - 1} onClick={() => setI(i + 1)}>Câu sau →</button>
-          <button className="btn" aria-pressed={flag.has(q.id)} onClick={() => setFlag((f) => { const n = new Set(f); n.has(q.id) ? n.delete(q.id) : n.add(q.id); return n; })}>{flag.has(q.id) ? '⚑ Bỏ đánh dấu' : '⚐ Đánh dấu xem lại'}</button>
-          <span className="grow" />
-          <button className="btn primary" onClick={submit}>Nộp bài</button>
+          <button className={`btn${i < qs.length - 1 ? ' primary' : ''}`} disabled={i >= qs.length - 1} onClick={() => setI(i + 1)}>Câu sau →</button>
+          <button className={`btn${i >= qs.length - 1 ? ' primary' : ' accent'}`} onClick={submit}>Nộp bài</button>
         </div>
       </div>
       <aside className="side">

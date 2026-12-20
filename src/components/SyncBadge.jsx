@@ -20,25 +20,25 @@ export default function SyncBadge({ sync }) {
 
   const join = () => { sync.join(input); setInput(''); setOpen(false); setNote('Đã kết nối'); }; // hook tự đồng bộ ngay khi đổi mã
   return (
-    <div className="small muted" style={{ position: 'relative' }} ref={box}>
-      <button className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>⟳ {sync.code ? LABEL[sync.status] : 'Đồng bộ'}</button>
-      {note && <span role="status" style={{ marginLeft: 8 }}>{note}</span>}
+    <div className="small muted sync-wrap" ref={box}>
+      <button className="btn sync-btn" data-st={sync.code ? sync.status : 'none'} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Đồng bộ: ${sync.code ? LABEL[sync.status] : 'chưa bật'}`}><span className="dot" aria-hidden="true" /><span className="sync-l">{sync.code ? LABEL[sync.status] : 'Đồng bộ'}</span></button>
+      {note && <span role="status" className="sync-note">{note}</span>}
       {open && (
-        <div role="dialog" aria-label="Đồng bộ" style={{ position: 'absolute', right: 0, zIndex: 20, width: 300, padding: 12, background: 'var(--surface, #fff)', border: '1px solid #8884', borderRadius: 8 }}>
-          <button className="btn" style={{ float: 'right' }} aria-label="Đóng" onClick={() => setOpen(false)}>✕</button>
+        <div role="dialog" aria-label="Đồng bộ" className="sync-pop">
+          <button className="btn sm ghost" aria-label="Đóng" onClick={() => setOpen(false)}>✕</button>
           {sync.code ? (
             <>
               <div>Mã đồng bộ (giữ bí mật, ai có mã đều xem/ghi được):</div>
-              <input readOnly value={sync.code} onFocus={(e) => e.target.select()} style={{ width: '100%' }} />
+              <input readOnly value={sync.code} onFocus={(e) => e.target.select()} />
               <button className="btn primary" onClick={() => navigator.clipboard?.writeText(sync.code)}>Sao chép</button>{' '}
-              <button className="btn" onClick={sync.disable}>Tắt</button>
+              <button className="btn ghost" onClick={sync.disable}>Tắt</button>
               {sync.status === 'off' && <div>Máy chủ chưa cấu hình Redis hoặc đang offline; dữ liệu vẫn lưu trên máy.</div>}
             </>
           ) : (
             <>
               <button className="btn primary" onClick={sync.enable}>Tạo mã đồng bộ mới</button>
-              <div style={{ margin: '8px 0 4px' }}>Hoặc nhập mã đã tạo trên máy khác:</div>
-              <input value={input} onChange={(e) => setInput(e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && input && !bad && join()} style={{ width: '100%' }} />
+              <div className="sync-hint">Hoặc nhập mã đã tạo trên máy khác:</div>
+              <input value={input} onChange={(e) => setInput(e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && input && !bad && join()} />
               <button className="btn primary" disabled={!input || bad} onClick={join}>Dùng mã này</button>
               {bad && <div role="alert">Mã không hợp lệ. Hãy dán mã đồng bộ được tạo trên máy khác (32–64 ký tự chữ, số, - _), không tự nghĩ ra mã.</div>}
             </>

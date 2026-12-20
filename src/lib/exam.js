@@ -150,3 +150,10 @@ export const isRight = (q, picked = []) =>
   picked.length === q.a.length && [...picked].sort().join() === [...q.a].sort().join();
 
 export const fmtTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+// Lịch sử Thi thử: map id lượt -> {t, score, ok, n, pass, secs, w:{idCâuSai:đáp án đã chọn}}. Giữ MAX_RUNS lượt mới nhất để không vượt giới hạn đồng bộ.
+export const MAX_RUNS = 50;
+export const HIST_KEY = (certId) => `prep.${certId}.exam.history.v1`;
+export const loadRuns = (certId) => { try { const o = JSON.parse(localStorage.getItem(HIST_KEY(certId))); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+export const addRun = (runs, entry, id = `${entry.t.toString(36)}${Math.random().toString(36).slice(2, 6)}`) =>
+  Object.fromEntries(Object.entries({ ...runs, [id]: entry }).sort((a, b) => b[1].t - a[1].t).slice(0, MAX_RUNS));
