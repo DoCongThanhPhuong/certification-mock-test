@@ -9,6 +9,7 @@ export default function AnswerPanel({ q, picked, right, past }) {
         <span aria-hidden="true">{right ? '✓' : past === 'done' ? '•' : '✗'}</span> {past ? HIST[past] : right ? 'Đúng' : picked.length ? 'Sai' : 'Bỏ trống'}
         <span className="muted"> · Đáp án đúng: <b>{q.a.join(', ')}</b>{picked.length > 0 && <> · Bạn chọn: {picked.join(', ')}</>}</span>
       </p>
+      {q.ai && <p className="small muted" role="note">⚠ Đáp án do AI xác định theo syllabus CTFL v4.0, nguồn ảnh không có đáp án; chưa được kiểm chứng.</p>}
       {q.mn && (
         <div className="callout">
           {q.t && <div className="callout-title"><b>{q.t}</b></div>}

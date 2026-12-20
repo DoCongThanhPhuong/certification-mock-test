@@ -30,14 +30,16 @@ export const SOURCES = {
   official: { name: 'ISTQB chính thức', note: 'Sample Exam A–D, syllabus v4.0 (istqb.org)' },
   astqb: { name: 'ASTQB', note: 'Sample Exam #3–#4, syllabus v4.0.1 (astqb.org)' },
   v31: { name: 'ISTQB Syllabus v3.1', note: 'Sample Exam A–C, syllabus v3.1 (istqb.org), không phải v4.0' },
+  gdrive: { name: 'Ảnh Drive (sưu tầm)', note: 'Câu hỏi sưu tầm từ ảnh chụp màn hình, đáp án do AI xác định, chưa kiểm chứng' },
 };
 export const srcOf = (q) => q.sk || 'official';
 // [id, nhãn, hàm lọc]; bộ đầu tiên là mặc định.
 export const ISTQB_VIEWS = [
-  ['v4', 'Tất cả v4.0 (ISTQB chính thức + ASTQB)', (q) => srcOf(q) !== 'v31'],
+  ['v4', 'Tất cả v4.0 (ISTQB chính thức + ASTQB)', (q) => !['v31', 'gdrive'].includes(srcOf(q))],
   ['official', 'ISTQB chính thức A–D (v4.0)', (q) => srcOf(q) === 'official'],
   ['astqb', 'ASTQB Sample #3–#4 (v4.0.1)', (q) => srcOf(q) === 'astqb'],
   ['v31', 'ISTQB đề mẫu A–C — Syllabus v3.1 (bộ riêng)', (q) => srcOf(q) === 'v31'],
+  ['gdrive', 'Ảnh Drive (sưu tầm) — đáp án do AI xác định (bộ riêng)', (q) => srcOf(q) === 'gdrive'],
 ];
 
 // score: điểm hiển thị trên thang max. CCDF quy đổi tuyến tính 100–1000; ISTQB chấm theo % số câu đúng.
@@ -106,6 +108,7 @@ export const normalizeQuestion = (raw) => {
     ...(raw.lo ? { lo: String(raw.lo) } : {}),
     ...(raw.k ? { k: String(raw.k) } : {}),
     ...(raw.sk ? { sk: String(raw.sk) } : {}),
+    ...(raw.ai ? { ai: true } : {}),
   };
 };
 

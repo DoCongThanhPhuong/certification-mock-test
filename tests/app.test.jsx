@@ -536,6 +536,7 @@ describe('chọn nguồn đề ISTQB', () => {
     const sel = await screen.findByLabelText('Nguồn đề ISTQB');
     expect(sel.value).toBe('v4');
     expect(within(sel).getByText(/Tất cả v4.0.*225 câu/)).toBeTruthy();
+    expect(within(sel).getByText(/Ảnh Drive.*\(\d+ câu\)/)).toBeTruthy();
     await u.selectOptions(sel, 'v31');
     const study = screen.getByLabelText('ISTQB Ôn thi', { selector: 'section' });
     const exam = screen.getByLabelText('ISTQB Thi thử', { selector: 'section' });

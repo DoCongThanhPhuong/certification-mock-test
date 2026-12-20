@@ -16,7 +16,7 @@ const tabsOf = (c) => TABS.filter(([id]) => id !== 'vocab' || c.vocab); // từ 
 const LOADERS = {
   questions: () => import('./data/questions.json').then((m) => normalizeBank(m.default)),
   vocab: () => import('./data/vocab.json').then((m) => m.default),
-  istqb: () => Promise.all([import('./data/istqb.json'), import('./data/istqb-vi.json'), import('./data/extra.json'), import('./data/extra-vi.json')]).then(([q, vi, x, xvi]) => [...normalizeBank(q.default, vi.default), ...normalizeBank(x.default, xvi.default)]),
+  istqb: () => Promise.all([import('./data/istqb.json'), import('./data/istqb-vi.json'), import('./data/extra.json'), import('./data/extra-vi.json'), import('./data/gdrive.json'), import('./data/gdrive-vi.json')]).then(([q, vi, x, xvi, g, gvi]) => [...normalizeBank(q.default, vi.default), ...normalizeBank(x.default, xvi.default), ...normalizeBank(g.default, gvi.default)]),
 };
 const needOf = (cert, tab) => (cert.soon ? null : cert.id === 'istqb' ? 'istqb' : tab === 'vocab' ? 'vocab' : 'questions');
 
@@ -115,6 +115,7 @@ export default function App() {
               {ISTQB_VIEWS.map(([id, label, f]) => <option key={id} value={id}>{label} ({data.istqb.filter(f).length} câu)</option>)}
             </select>
             {view === 'v31' && <span className="muted small"> Đề của syllabus v3.1, nội dung có thể khác v4.0; không dùng làm đề thi thử v4.0.</span>}
+            {view === 'gdrive' && <span className="muted small"> Câu sưu tầm từ ảnh chụp màn hình, không có đáp án gốc: đáp án do AI xác định, chưa kiểm chứng.</span>}
           </label>
         )}
         {istqbBank && (

@@ -6,6 +6,8 @@ import istqb from '../src/data/istqb.json';
 import istqbVi from '../src/data/istqb-vi.json';
 import extra from '../src/data/extra.json';
 import extraVi from '../src/data/extra-vi.json';
+import gdrive from '../src/data/gdrive.json';
+import gdriveVi from '../src/data/gdrive-vi.json';
 import vocab from '../src/data/vocab.json';
 import { makeChoices, shortMeaning } from '../src/lib/vocab.js';
 
@@ -228,5 +230,18 @@ describe('nguồn đề ISTQB bổ sung (ASTQB, syllabus v3.1)', () => {
     expect(ISTQB_VIEWS[0][0]).toBe('v4');
     expect(extra.filter((q) => q.sk === 'v31')).toHaveLength(115);
     expect(extra.filter((q) => q.sk === 'astqb')).toHaveLength(75);
+  });
+});
+
+describe('bộ ảnh Drive (sưu tầm)', () => {
+  const all = [...istqb, ...extra, ...gdrive];
+  it('id không trùng, mọi câu gắn cờ AI, đủ bản dịch, không lọt vào bộ v4.0 mặc định', () => {
+    expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
+    expect(Object.keys(gdriveVi).sort()).toEqual(gdrive.map((q) => q.id).sort());
+    const bank = normalizeBank(gdrive, gdriveVi);
+    expect(bank.every((q) => q.ai && q.sk === 'gdrive' && q.s && Object.keys(q.o).length === 4)).toBe(true);
+    for (const q of gdrive) expect(q.a.length === 1 && q.a[0] in q.oo && CERTS.istqb.domainName[q.d], q.id).toBeTruthy();
+    expect(bank.some(ISTQB_VIEWS[0][2])).toBe(false);
+    expect(bank.every(ISTQB_VIEWS.find(([id]) => id === 'gdrive')[2])).toBe(true);
   });
 });
