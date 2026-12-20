@@ -50,7 +50,7 @@ function Setup({ cert, bank, vi, setVi, onStart }) {
       </div>
       <label className="check panel opt-panel"><input type="checkbox" checked={vi} onChange={(e) => setVi(e.target.checked)} /> Hiện bản dịch tiếng Việt khi làm bài <span className="muted small">Đề thật chỉ có tiếng Anh. Bản dịch nằm ngay dưới câu hỏi và từng đáp án, cả khi xem lại.</span></label>
       {cert.id === 'istqb' && (
-        <p className="panel small muted">Câu hỏi lấy từ 4 đề mẫu chính thức (A–D) của ISTQB, giữ nguyên bản gốc tiếng Anh kèm tùy chọn bản dịch tiếng Việt sát nghĩa. Đã bỏ các câu cần hình vẽ hoặc bảng quyết định vì không trích được từ PDF. © ISTQB®, dùng cho mục đích học tập phi thương mại.</p>
+        <p className="panel small muted">Nguồn: đề mẫu chính thức A–D của ISTQB (© ISTQB®, dùng phi thương mại), đề mẫu ASTQB #3–#4 (© ASTQB) và đề mẫu ISTQB syllabus v3.1 (bộ riêng). Mỗi câu ghi rõ nguồn ở thẻ câu hỏi. Giữ nguyên bản gốc tiếng Anh kèm bản dịch tiếng Việt sát nghĩa. Đã bỏ các câu cần hình vẽ hoặc bảng mà PDF không trích được. Chỉ dùng cho học tập cá nhân.</p>
       )}
       <div className="cta"><button className="btn primary lg" onClick={onStart}>Bắt đầu làm bài</button></div>
     </div>

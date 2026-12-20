@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Exam from './components/Exam.jsx';
 import Study from './components/Study.jsx';
 import Flashcards from './components/Flashcards.jsx';
 import Mascot from './components/Mascot.jsx';
-import { CERTS, GROUPS, normalizeBank } from './lib/exam.js';
+import { CERTS, GROUPS, ISTQB_VIEWS, normalizeBank } from './lib/exam.js';
 
 const TABS = [
   ['exam', 'Thi thử'],
@@ -16,7 +16,7 @@ const tabsOf = (c) => TABS.filter(([id]) => id !== 'vocab' || c.vocab); // từ 
 const LOADERS = {
   questions: () => import('./data/questions.json').then((m) => normalizeBank(m.default)),
   vocab: () => import('./data/vocab.json').then((m) => m.default),
-  istqb: () => Promise.all([import('./data/istqb.json'), import('./data/istqb-vi.json')]).then(([q, vi]) => normalizeBank(q.default, vi.default)),
+  istqb: () => Promise.all([import('./data/istqb.json'), import('./data/istqb-vi.json'), import('./data/extra.json'), import('./data/extra-vi.json')]).then(([q, vi, x, xvi]) => [...normalizeBank(q.default, vi.default), ...normalizeBank(x.default, xvi.default)]),
 };
 const needOf = (cert, tab) => (cert.soon ? null : cert.id === 'istqb' ? 'istqb' : tab === 'vocab' ? 'vocab' : 'questions');
 
@@ -54,6 +54,9 @@ export default function App() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const [view, setView] = useState(() => { try { const v = localStorage.getItem('prep.istqb.view'); return ISTQB_VIEWS.some(([id]) => id === v) ? v : ISTQB_VIEWS[0][0]; } catch { return ISTQB_VIEWS[0][0]; } });
+  const pickView = (v) => { setView(v); try { localStorage.setItem('prep.istqb.view', v); } catch { /* chế độ riêng tư: bỏ qua */ } };
+  const istqbBank = useMemo(() => data.istqb?.filter(ISTQB_VIEWS.find(([id]) => id === view)[2]), [data.istqb, view]);
   const [mood, onMood] = useState('study');
   const cert = CERTS[state.cert], tab = state.tab;
   const go = (c, t) => { setState({ cert: c, tab: t }); onMood('study'); history.replaceState(null, '', c === 'ccdf' ? `#${t}` : `#${c}/${t}`); };
@@ -106,10 +109,18 @@ export default function App() {
           </>
         )}
         {data.vocab && <section hidden={cert.id !== 'ccdf' || tab !== 'vocab'} aria-label="Từ vựng"><Flashcards vocab={data.vocab} active={cert.id === 'ccdf' && tab === 'vocab'} onMood={onMood} /></section>}
-        {data.istqb && (
+        {data.istqb && cert.id === 'istqb' && tab !== 'vocab' && (
+          <label className="check panel opt-panel">Nguồn đề{' '}
+            <select value={view} onChange={(e) => pickView(e.target.value)} aria-label="Nguồn đề ISTQB">
+              {ISTQB_VIEWS.map(([id, label, f]) => <option key={id} value={id}>{label} ({data.istqb.filter(f).length} câu)</option>)}
+            </select>
+            {view === 'v31' && <span className="muted small"> Đề của syllabus v3.1, nội dung có thể khác v4.0; không dùng làm đề thi thử v4.0.</span>}
+          </label>
+        )}
+        {istqbBank && (
           <>
-            <section hidden={cert.id !== 'istqb' || tab !== 'exam'} aria-label="ISTQB Thi thử"><Exam cert={CERTS.istqb} bank={data.istqb} onMood={onMood} /></section>
-            <section hidden={cert.id !== 'istqb' || tab !== 'study'} aria-label="ISTQB Ôn thi"><Study cert={CERTS.istqb} bank={data.istqb} onMood={onMood} /></section>
+            <section hidden={cert.id !== 'istqb' || tab !== 'exam'} aria-label="ISTQB Thi thử"><Exam key={view} cert={CERTS.istqb} bank={istqbBank} onMood={onMood} /></section>
+            <section hidden={cert.id !== 'istqb' || tab !== 'study'} aria-label="ISTQB Ôn thi"><Study key={view} cert={CERTS.istqb} bank={istqbBank} onMood={onMood} /></section>
           </>
         )}
       </main>

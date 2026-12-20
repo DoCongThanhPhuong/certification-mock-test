@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { CERTS, DOMAINS, TOTAL, buildExam, isRight, mergeTranslations, normalizeBank, normalizeQuestion, pickAnswer } from '../src/lib/exam.js';
+import { CERTS, DOMAINS, ISTQB_VIEWS, SOURCES, TOTAL, buildExam, isRight, mergeTranslations, normalizeBank, normalizeQuestion, pickAnswer } from '../src/lib/exam.js';
 import { parseBlocks } from '../src/components/RichText.jsx';
 import questions from '../src/data/questions.json';
 import istqb from '../src/data/istqb.json';
 import istqbVi from '../src/data/istqb-vi.json';
+import extra from '../src/data/extra.json';
+import extraVi from '../src/data/extra-vi.json';
 import vocab from '../src/data/vocab.json';
 import { makeChoices, shortMeaning } from '../src/lib/vocab.js';
 
@@ -203,5 +205,28 @@ describe('chuẩn hóa 100% câu hỏi (CCDF + ISTQB)', () => {
     expect(blocks[3].header).toEqual(['Cột A', 'Cột B']);
     expect(blocks[3].body).toEqual([['1', '2']]);
     expect(blocks[4].text).toBe('IF (x > 0) THEN ok');
+  });
+});
+
+describe('nguồn đề ISTQB bổ sung (ASTQB, syllabus v3.1)', () => {
+  const all = [...istqb, ...extra];
+  it('id không trùng, mỗi câu có nguồn hợp lệ, đáp án nằm trong các lựa chọn và có đủ bản dịch', () => {
+    expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
+    expect(Object.keys(extraVi).sort()).toEqual(extra.map((q) => q.id).sort());
+    for (const q of extra) {
+      expect(SOURCES[q.sk], q.id).toBeTruthy();
+      expect(CERTS.istqb.domainName[q.d], q.id).toBeTruthy();
+      expect(q.a.length && q.a.every((k) => k in q.oo), q.id).toBe(true);
+      expect(Object.keys(extraVi[q.id].o).sort(), q.id).toEqual(Object.keys(q.oo).sort());
+    }
+  });
+  it('không có hai câu cùng đề và cùng bộ lựa chọn; bộ v3.1 tách riêng khỏi thi thử v4.0 mặc định', () => {
+    const key = (q) => q.so.replace(/\W+/g, ' ').toLowerCase() + Object.values(q.oo).sort().join('|').toLowerCase();
+    expect(new Set(all.map(key)).size).toBe(all.length);
+    const bank = normalizeBank(extra, extraVi);
+    expect(bank.filter(ISTQB_VIEWS[0][2]).every((q) => q.sk !== 'v31')).toBe(true);
+    expect(ISTQB_VIEWS[0][0]).toBe('v4');
+    expect(extra.filter((q) => q.sk === 'v31')).toHaveLength(115);
+    expect(extra.filter((q) => q.sk === 'astqb')).toHaveLength(75);
   });
 });

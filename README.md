@@ -31,3 +31,13 @@ python3 scripts/build-istqb.py <thư-mục-chứa-txt> src/data/istqb.json
 ```
 
 Script bỏ 10 câu cần hình vẽ/bảng quyết định mà PDF không trích được.
+
+## Nguồn đề bổ sung (`src/data/extra.json`, 190 câu)
+
+Web cho chọn nguồn đề ở tab ISTQB (mặc định: tất cả v4.0 = ISTQB chính thức + ASTQB). Mỗi câu ghi nguồn ở thẻ câu hỏi (field `sk`).
+
+- **ASTQB Sample Exam #3, #4** (syllabus v4.0.1, 75 câu): https://astqb.org/sample-exams/ — file `CTFL-4.0.1_Sample-Answers-3.pdf`, `-4.pdf` (chứa cả câu hỏi). © ASTQB, All Rights Reserved; không có giấy phép tái sử dụng, **chỉ dùng cá nhân**, không đăng công khai.
+- **ISTQB Sample Exam A, B, C của syllabus v3.1** (115 câu, bộ riêng nhãn "Syllabus v3.1", không trộn vào thi thử v4.0): https://istqb.org/?s=ctfl+sample+exam (© ISTQB, giấy phép như đề v4.0).
+
+Dựng lại: `pdftotext -layout` các PDF, rồi `python3 scripts/build-extra.py <thư-mục-ASTQB> <thư-mục-v3.1> src/data/extra.json`. Bản dịch nằm riêng ở `src/data/extra-vi.json`. Các câu bị bỏ (cần hình/bảng ảnh, hoặc trùng) và lý do nằm trong `DROP` của script.
+Không lấy được: file "CTFL4" trên issues.redhat.com (404, và là tài liệu exam-dump của bên thứ ba); các khóa Udemy (403, nội dung sau đăng nhập/mua).

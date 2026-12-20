@@ -115,7 +115,7 @@ describe('ISTQB', () => {
     await u.click(screen.getByRole('button', { name: 'ISTQB' }));
     expect(screen.getByRole('button', { name: 'CTFL v4.0' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('button', { name: 'Từ vựng' })).toBeNull();
-    const exam = screen.getByLabelText('ISTQB Thi thử', { selector: 'section' });
+    const exam = await screen.findByLabelText('ISTQB Thi thử', { selector: 'section' });
     await u.click(within(exam).getByText('Bắt đầu làm bài'));
     expect(within(exam).getByLabelText(/Đã trả lời 0 trên 40 câu/)).toBeTruthy();
     expect(within(exam).getByRole('timer').textContent).toBe('60:00');
@@ -524,5 +524,23 @@ describe('Chứng chỉ chưa có đề và nạp dữ liệu', () => {
     act(() => { history.replaceState(null, '', '#istqb/study'); window.dispatchEvent(new HashChangeEvent('hashchange')); });
     expect(await screen.findByLabelText('ISTQB Ôn thi', { selector: 'section' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Từ vựng' })).toBeNull();
+  });
+});
+
+describe('chọn nguồn đề ISTQB', () => {
+  it('mặc định là bộ v4.0 (225 câu), chọn bộ v3.1 thì chỉ có câu v3.1 và thẻ câu hỏi ghi nguồn', async () => {
+    const u = userEvent.setup();
+    render(<App />);
+    await screen.findByLabelText('Thi thử', { selector: 'section' });
+    await u.click(screen.getByRole('button', { name: 'ISTQB' }));
+    const sel = await screen.findByLabelText('Nguồn đề ISTQB');
+    expect(sel.value).toBe('v4');
+    expect(within(sel).getByText(/Tất cả v4.0.*225 câu/)).toBeTruthy();
+    await u.selectOptions(sel, 'v31');
+    const study = screen.getByLabelText('ISTQB Ôn thi', { selector: 'section' });
+    const exam = screen.getByLabelText('ISTQB Thi thử', { selector: 'section' });
+    await u.click(within(exam).getByText('Bắt đầu làm bài'));
+    expect(within(exam).getAllByText(/ISTQB Syllabus v3.1/).length).toBeGreaterThan(0);
+    expect(within(study).queryByText(/Đề ASTQB/)).toBeNull();
   });
 });

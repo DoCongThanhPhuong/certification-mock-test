@@ -1,6 +1,7 @@
 import RichText from './RichText.jsx';
 import Options from './Options.jsx';
 import AnswerPanel from './AnswerPanel.jsx';
+import { SOURCES } from '../lib/exam.js';
 
 // Thẻ câu hỏi dùng chung cho Thi thử (Exam), Ôn thi (Study) và Xem lại bài (Exam Review).
 export default function QuestionCard({
@@ -17,7 +18,7 @@ export default function QuestionCard({
   actions,
 }) {
   const showViStem = vi && Boolean(q.s);
-  const subMeta = [q.k, q.set ? `Đề ${q.set}` : ''].filter(Boolean).join(' · ');
+  const subMeta = [q.k, q.sk ? SOURCES[q.sk]?.name : '', q.set ? `Đề ${q.set}` : ''].filter(Boolean).join(' · ');
   return (
     <article className="panel q-card">
       <div className="meta">
