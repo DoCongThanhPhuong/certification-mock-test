@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest';
+import { apply, flatten, merge, newCode, scan } from '../src/lib/sync.js';
+
+const fakeLS = (o = {}) => ({
+  d: { ...o },
+  get length() { return Object.keys(this.d).length; },
+  key(i) { return Object.keys(this.d)[i]; },
+  getItem(k) { return k in this.d ? this.d[k] : null; },
+  setItem(k, v) { this.d[k] = String(v); },
+});
+const SEEN = 'prep.ccdf.study.seen.v1', RES = 'prep.ccdf.study.result.v1', KNOWN = 'ccdf.vocab.known.v1';
+
+describe('đồng bộ', () => {
+  it('merge giữ bản mới nhất theo từng mục, không mất mục của bên kia', () => {
+    const a = { x: { v: true, t: 5 }, y: { v: false, t: 1 } };
+    const b = { x: { v: false, t: 3 }, y: { v: true, t: 9 }, z: { v: true, t: 2 } };
+    expect(merge(a, b)).toEqual({ x: a.x, y: b.y, z: b.z });
+    expect(merge(a, b)).toEqual(merge(b, a));
+  });
+  it('scan: dữ liệu cũ t=1, đổi giá trị và xoá được ghi nhận (bia mộ)', () => {
+    const ls = fakeLS({ [SEEN]: '["q1"]', [RES]: '{"q1":false}', other: 'x' });
+    let { items } = scan(ls, {}, 100, 1);
+    expect(Object.keys(items)).toHaveLength(2);
+    expect(Object.values(items).every((m) => m.t === 1)).toBe(true);
+    ls.setItem(RES, '{"q1":true}'); ls.setItem(SEEN, '[]');
+    ({ items } = scan(ls, items, 200));
+    expect(items[`${RES}\u0001q1`]).toEqual({ v: true, t: 200 });
+    expect(items[`${SEEN}\u0001q1`]).toEqual({ v: null, t: 200 });
+  });
+  it('apply ghi lại đúng định dạng, bỏ bia mộ, gộp từ hai máy', () => {
+    const A = fakeLS({ [SEEN]: '["q1"]', [KNOWN]: '{"v1":true}' });
+    const B = fakeLS({ [SEEN]: '["q2"]', [RES]: '{"q2":false}' });
+    const ma = scan(A, {}, 10).items, mb = scan(B, {}, 20).items;
+    const all = merge(ma, mb);
+    expect(apply(A, all)).toBe(true);
+    expect(JSON.parse(A.d[SEEN]).sort()).toEqual(['q1', 'q2']);
+    expect(JSON.parse(A.d[RES])).toEqual({ q2: false });
+    expect(JSON.parse(A.d[KNOWN])).toEqual({ v1: true });
+    expect(apply(A, all)).toBe(false);
+    expect(flatten(A)).toEqual(flatten((apply(B, all), B)));
+  });
+  it('mã đồng bộ ngẫu nhiên 32 ký tự an toàn', () => {
+    const c = newCode();
+    expect(c).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(newCode()).not.toBe(c);
+  });
+});

@@ -3,6 +3,8 @@ import Exam from './components/Exam.jsx';
 import Study from './components/Study.jsx';
 import Flashcards from './components/Flashcards.jsx';
 import Mascot from './components/Mascot.jsx';
+import SyncBadge from './components/SyncBadge.jsx';
+import { useSync } from './lib/useSync.js';
 import { CERTS, GROUPS, ISTQB_VIEWS, normalizeBank } from './lib/exam.js';
 
 const TABS = [
@@ -58,6 +60,8 @@ export default function App() {
   const pickView = (v) => { setView(v); try { localStorage.setItem('prep.istqb.view', v); } catch { /* chế độ riêng tư: bỏ qua */ } };
   const istqbBank = useMemo(() => data.istqb?.filter(ISTQB_VIEWS.find(([id]) => id === view)[2]), [data.istqb, view]);
   const [mood, onMood] = useState('study');
+  const [epoch, setEpoch] = useState(0); // đổi sau khi kéo dữ liệu từ máy khác để các tab nạp lại localStorage
+  const sync = useSync(() => setEpoch((e) => e + 1));
   const cert = CERTS[state.cert], tab = state.tab;
   const go = (c, t) => { setState({ cert: c, tab: t }); onMood('study'); history.replaceState(null, '', c === 'ccdf' ? `#${t}` : `#${c}/${t}`); };
   const setTab = (id) => go(state.cert, id);
@@ -90,9 +94,10 @@ export default function App() {
               <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
             ))}
           </nav>}
+          <SyncBadge sync={sync} />
         </div>
       </header>
-      <main className="shell">
+      <main className="shell" key={epoch}>
         {/* Giữ mọi tab của mọi chứng chỉ mounted để không mất bài đang làm khi chuyển tab */}
         {cert.soon && <div className="panel"><h2>{cert.short}</h2><p className="muted">{cert.name}: ngân hàng câu hỏi đang được chuẩn bị, sắp có.</p></div>}
         {need && !data[need] && !loadError && <p className="muted" role="status">Đang tải ngân hàng câu hỏi…</p>}
