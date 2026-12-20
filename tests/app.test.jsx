@@ -393,7 +393,7 @@ describe('Hiển thị đồng bộ & định dạng nội dung (RichText + Ques
 
 describe('Ôn thi: chọn số câu và câu đã ôn', () => {
   const bank = () => normalizeBank(questions).filter((x) => x.m === 1 && !/[`*_\\]/.test(x.oo[x.a[0]])).slice(0, 12); // chữ thuần: getByText khớp đúng
-  it('chọn số câu, lưu câu đã ôn qua Đổi bộ câu/remount, lượt mới ưu tiên câu chưa ôn', async () => {
+  it('chọn số câu, lưu câu đã ôn qua nút quay lại chọn bộ câu/remount, lượt mới ưu tiên câu chưa ôn', async () => {
     const u = userEvent.setup();
     const b = bank();
     const r = render(<Study cert={CERTS.ccdf} bank={b} />);
@@ -407,7 +407,7 @@ describe('Ôn thi: chọn số câu và câu đã ôn', () => {
       await u.click(screen.getByText(q.oo[q.a[0]], { exact: false }));
       await u.click(screen.getByRole('button', { name: 'Câu sau →' }));
     }
-    await u.click(screen.getByText('Đổi bộ câu'));
+    await u.click(screen.getByRole('button', { name: 'Quay lại chọn bộ câu' }));
     expect(screen.getByText(/đã ôn 3\/12/)).toBeTruthy();
     const ids = JSON.parse(localStorage.getItem('prep.ccdf.study.seen.v1'));
     expect(ids.length).toBe(3);
@@ -484,9 +484,9 @@ describe('Ôn thi: xem lại, câu chưa làm, đánh dấu', () => {
     render(<Study cert={CERTS.ccdf} bank={b} />);
     await u.click(screen.getByRole('button', { name: 'Câu đã làm (3)' }));
     expect(screen.getByText(/Đáp án đúng:/)).toBeTruthy(); // xem câu đã làm kèm đáp án
-    await u.click(screen.getByRole('button', { name: '← Quay lại chọn bộ câu' }));
+    await u.click((await screen.findAllByRole('button', { name: 'Quay lại chọn bộ câu' }))[0]);
     expect(JSON.parse(localStorage.getItem(RES))).toEqual(res);
-    await u.click(screen.getByRole('button', { name: 'Câu sai (2)' }));
+    await u.click(screen.getByRole('button', { name: 'Xem lại câu sai (2)' }));
     await u.click(screen.getByText('Làm lại câu này'));
     await u.click(screen.getByText(b[0].oo[wrongKey(b[0])], { exact: false })); // làm lại sai: vẫn sai
     expect(JSON.parse(localStorage.getItem(RES))[b[0].id]).toBe(false);
@@ -494,15 +494,15 @@ describe('Ôn thi: xem lại, câu chưa làm, đánh dấu', () => {
     await u.click(screen.getByText('Làm lại câu này'));
     await u.click(screen.getByText(b[1].oo[b[1].a[0]], { exact: false })); // làm lại đúng
     expect(screen.getByText(/ra khỏi danh sách câu sai/)).toBeTruthy();
-    await u.click(screen.getByRole('button', { name: '← Quay lại chọn bộ câu' }));
-    expect(screen.getByRole('button', { name: 'Câu sai (1)' })).toBeTruthy();
+    await u.click((await screen.findAllByRole('button', { name: 'Quay lại chọn bộ câu' }))[0]);
+    expect(screen.getByRole('button', { name: 'Xem lại câu sai (1)' })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem(RES))[b[1].id]).toBe(true);
   });
   it('xem lại trống: báo rõ; kết quả riêng từng chứng chỉ', async () => {
     const u = userEvent.setup(), b = bank();
     localStorage.setItem('prep.istqb.study.result.v1', JSON.stringify({ [b[0].id]: false }));
     render(<Study cert={CERTS.ccdf} bank={b} />);
-    await u.click(screen.getByRole('button', { name: 'Câu sai (0)' }));
+    await u.click(screen.getByRole('button', { name: 'Xem lại câu sai (0)' }));
     expect(screen.getByText(/Chưa có câu sai nào/)).toBeTruthy();
   });
 });
