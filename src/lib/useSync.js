@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apply, merge, newCode, scan, store } from './sync.js';
+import { apply, merge, newCode, parseCode, scan, store } from './sync.js';
 
 // Trạng thái: off (chưa bật/không có Redis/offline), busy, ok, err. Web luôn chạy được bằng localStorage.
 export function useSync(onPulled) {
@@ -41,5 +41,5 @@ export function useSync(onPulled) {
   }, [code]);
 
   const setCode = (c) => { store.setCode(c); setCodeState(c); };
-  return { code, status, enable: () => setCode(newCode()), join: setCode, disable: () => { store.clearCode(); setCodeState(null); } };
+  return { code, status, enable: () => setCode(newCode()), join: (c) => { const k = parseCode(c); if (k) setCode(k); }, disable: () => { store.clearCode(); setCodeState(null); } };
 }

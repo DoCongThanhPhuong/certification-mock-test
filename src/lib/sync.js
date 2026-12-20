@@ -3,10 +3,18 @@ const SEP = '\u0001';
 const CODE_KEY = 'prep.sync.code.v1', META_KEY = 'prep.sync.meta.v1';
 export const isSynced = (k) => /^prep\..+\.(study\.(seen|result)|exam\.history)\.v1$/.test(k) || k === 'ccdf.vocab.known.v1';
 
-export const newCode = () => { // 24 byte ngẫu nhiên -> 32 ký tự base64url
-  const b = crypto.getRandomValues(new Uint8Array(24));
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_');
+// Mã 6 ký tự từ 32 ký tự không dễ nhầm (bỏ 0/O, 1/I/L): 256 chia hết 32 nên không lệch xác suất.
+const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHA[b % ALPHA.length]).join('');
+const LEGACY = /^[A-Za-z0-9_-]{32,64}$/; // mã dài cũ vẫn dùng được
+// Chuẩn hoá mã người dùng nhập (không phân biệt hoa thường, bỏ '-' và khoảng trắng); null nếu sai định dạng.
+export const parseCode = (s) => {
+  const t = String(s).trim();
+  if (LEGACY.test(t)) return t;
+  const c = t.replace(/[\s-]/g, '').toUpperCase();
+  return new RegExp(`^[${ALPHA}]{6}$`).test(c) ? c : null;
 };
+export const formatCode = (c) => (c.length === 6 ? `${c.slice(0, 3)}-${c.slice(3)}` : c);
 
 export function merge(a = {}, b = {}) {
   const out = { ...a };

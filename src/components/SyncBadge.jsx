@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatCode, parseCode } from '../lib/sync.js';
 
 const LABEL = { off: 'Chưa kết nối', busy: 'Đang đồng bộ…', ok: 'Đã đồng bộ', err: 'Đồng bộ lỗi' };
 
@@ -7,7 +8,7 @@ export default function SyncBadge({ sync }) {
   const [input, setInput] = useState('');
   const [note, setNote] = useState('');
   const box = useRef(null);
-  const bad = input && !/^[A-Za-z0-9_-]{32,64}$/.test(input);
+  const bad = input && !parseCode(input);
 
   useEffect(() => {
     if (!open) return;
@@ -29,8 +30,8 @@ export default function SyncBadge({ sync }) {
           {sync.code ? (
             <>
               <div>Mã đồng bộ (giữ bí mật, ai có mã đều xem/ghi được):</div>
-              <input readOnly value={sync.code} onFocus={(e) => e.target.select()} />
-              <button className="btn primary" onClick={() => navigator.clipboard?.writeText(sync.code)}>Sao chép</button>{' '}
+              <input readOnly value={formatCode(sync.code)} onFocus={(e) => e.target.select()} />
+              <button className="btn primary" onClick={() => navigator.clipboard?.writeText(formatCode(sync.code))}>Sao chép</button>{' '}
               <button className="btn ghost" onClick={sync.disable}>Tắt</button>
               {sync.status === 'off' && <div>Máy chủ chưa cấu hình Redis hoặc đang offline; dữ liệu vẫn lưu trên máy.</div>}
             </>
@@ -38,9 +39,9 @@ export default function SyncBadge({ sync }) {
             <>
               <button className="btn primary" onClick={sync.enable}>Tạo mã đồng bộ mới</button>
               <div className="sync-hint">Hoặc nhập mã đã tạo trên máy khác:</div>
-              <input value={input} onChange={(e) => setInput(e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && input && !bad && join()} />
+              <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && input && !bad && join()} />
               <button className="btn primary" disabled={!input || bad} onClick={join}>Dùng mã này</button>
-              {bad && <div role="alert">Mã không hợp lệ. Hãy dán mã đồng bộ được tạo trên máy khác (32–64 ký tự chữ, số, - _), không tự nghĩ ra mã.</div>}
+              {bad && <div role="alert">Mã không hợp lệ. Hãy nhập đúng mã 6 ký tự (ví dụ K7P-4XM) được tạo trên máy khác, không tự nghĩ ra mã.</div>}
             </>
           )}
         </div>

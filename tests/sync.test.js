@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { apply, flatten, merge, newCode, scan } from '../src/lib/sync.js';
+import { apply, flatten, formatCode, merge, newCode, parseCode, scan } from '../src/lib/sync.js';
 
 const fakeLS = (o = {}) => ({
   d: { ...o },
@@ -39,9 +39,16 @@ describe('đồng bộ', () => {
     expect(apply(A, all)).toBe(false);
     expect(flatten(A)).toEqual(flatten((apply(B, all), B)));
   });
-  it('mã đồng bộ ngẫu nhiên 32 ký tự an toàn', () => {
+  it('mã đồng bộ 6 ký tự không dễ nhầm, hiển thị K7P-4XM, nhập không phân biệt hoa thường', () => {
     const c = newCode();
-    expect(c).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(c).toMatch(/^[A-HJ-KM-NP-Z2-9]{6}$/);
+    expect(parseCode(formatCode('K7P4XM'))).toBe('K7P4XM');
+    expect(formatCode('K7P4XM')).toBe('K7P-4XM');
+    expect(parseCode(' k7p 4xm ')).toBe('K7P4XM');
+    expect(parseCode('K7P-4X0')).toBeNull(); // 0 dễ nhầm với O
+    expect(parseCode('12345')).toBeNull();
+    const legacy = 'aB3_-'.repeat(7);
+    expect(parseCode(legacy)).toBe(legacy);
     expect(newCode()).not.toBe(c);
   });
 });
