@@ -42,6 +42,6 @@ Web cho chọn nguồn đề ở tab ISTQB (mặc định: tất cả v4.0 = IST
 Dựng lại: `pdftotext -layout` các PDF, rồi `python3 scripts/build-extra.py <thư-mục-ASTQB> <thư-mục-v3.1> src/data/extra.json`. Bản dịch nằm riêng ở `src/data/extra-vi.json`. Các câu bị bỏ (cần hình/bảng ảnh, hoặc trùng) và lý do nằm trong `DROP` của script.
 Không lấy được: file "CTFL4" trên issues.redhat.com (404, và là tài liệu exam-dump của bên thứ ba); các khóa Udemy (403, nội dung sau đăng nhập/mua).
 
-## Bộ "Ảnh Drive (sưu tầm)" (`src/data/gdrive.json`, 232 câu)
+## Bộ "Ảnh Drive (sưu tầm)" (`src/data/gdrive.json`, 321 câu)
 
-Câu hỏi lấy từ ảnh chụp màn hình bài làm thử CTFL (thư mục Google Drive riêng do chủ sở hữu cung cấp, 614 ảnh: Chương 1 = 312, Chương 2 = 127, Chương 3 = 124, Chương 4 = 51). Ảnh **không hiển thị đáp án** nên **mọi câu đều có đáp án do AI xác định** theo syllabus v4.0 (cờ `ai`, hiện cảnh báo ở khung đáp án), chưa kiểm chứng. Chương gắn theo thư mục. Là bộ riêng trong ô chọn nguồn, không nằm trong thi thử v4.0 mặc định. Văn bản trích bằng OCR rồi sửa tay; bản dịch ở `src/data/gdrive-vi.json`. Ảnh không được đưa vào repo. Chỉ dùng cá nhân.
+Câu hỏi lấy từ ảnh chụp màn hình bài làm thử CTFL (thư mục Google Drive riêng do chủ sở hữu cung cấp, 971 ảnh: Chương 1 = 312, 2 = 127, 3 = 124, 4 = 205, 5 = 145, 6 = 58). Ảnh **không hiển thị đáp án** nên **mọi câu đều có đáp án do AI xác định** theo syllabus v4.0 (cờ `ai`, hiện cảnh báo ở khung đáp án), chưa kiểm chứng. Chương gắn theo thư mục. Là bộ riêng trong ô chọn nguồn, không nằm trong thi thử v4.0 mặc định. Văn bản trích bằng OCR rồi sửa tay; bản dịch ở `src/data/gdrive-vi.json`. Ảnh không được đưa vào repo. Chỉ dùng cá nhân.
