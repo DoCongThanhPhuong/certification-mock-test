@@ -240,6 +240,8 @@ describe('bộ ảnh Drive (sưu tầm)', () => {
     expect(Object.keys(gdriveVi).sort()).toEqual(gdrive.map((q) => q.id).sort());
     const bank = normalizeBank(gdrive, gdriveVi);
     expect(bank.every((q) => q.ai && q.sk === 'gdrive' && q.s && Object.keys(q.o).length === 4)).toBe(true);
+    // giải thích (Anh + Việt) phải mở đầu bằng đúng chữ cái đáp án, tránh lệch khi sửa đáp án mà quên sửa giải thích
+    for (const q of gdrive) expect(q.mn.startsWith(`${q.a[0]} is correct`) && gdriveVi[q.id].mn.startsWith(`${q.a[0]} đúng`), q.id).toBe(true);
     for (const q of gdrive) expect(q.a.length === 1 && q.a[0] in q.oo && CERTS.istqb.domainName[q.d], q.id).toBeTruthy();
     expect(bank.some(ISTQB_VIEWS[0][2])).toBe(false);
     expect(bank.every(ISTQB_VIEWS.find(([id]) => id === 'gdrive')[2])).toBe(true);
