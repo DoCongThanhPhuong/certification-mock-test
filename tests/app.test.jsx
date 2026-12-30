@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, within, act, fireEvent } from '@testing-library/react';
+import { render, renderHook, screen, cleanup, within, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Study from '../src/components/Study.jsx';
 import Exam from '../src/components/Exam.jsx';
@@ -12,6 +12,8 @@ import istqbVi from '../src/data/istqb-vi.json';
 import vocab from '../src/data/vocab.json';
 import { CERTS, mergeTranslations, normalizeBank } from '../src/lib/exam.js';
 import { shortMeaning } from '../src/lib/vocab.js';
+import { store } from '../src/lib/sync.js';
+import { useSync } from '../src/lib/useSync.js';
 
 beforeEach(() => { localStorage.clear(); history.replaceState(null, '', '#'); });
 afterEach(cleanup);
@@ -442,7 +444,7 @@ describe('Ôn thi: chọn số câu và câu đã ôn', () => {
 describe('Ôn thi: xem lại, câu chưa làm, đánh dấu', () => {
   const bank = () => normalizeBank(questions).filter((x) => x.m === 1 && !/[`*_\\]/.test(x.oo[x.a[0]])).slice(0, 12);
   const wrongKey = (q) => Object.keys(q.oo).find((k) => !q.a.includes(k));
-  const SEEN = 'prep.ccdf.study.seen.v1', RES = 'prep.ccdf.study.result.v1';
+  const SEEN = 'prep.ccdf.study.seen.v1', RES = 'prep.ccdf.study.result.v1', PICK = 'prep.ccdf.study.pick.v1';
   it('dữ liệu cũ: seen.v1 giữ nguyên, câu không rõ đúng/sai là "đã làm", lượt cũ cho đúng/sai; result hỏng không vỡ', () => {
     const b = bank();
     localStorage.setItem(SEEN, JSON.stringify([b[0].id, b[1].id]));
@@ -489,7 +491,7 @@ describe('Ôn thi: xem lại, câu chưa làm, đánh dấu', () => {
     const res = { [b[0].id]: false, [b[1].id]: false, [b[2].id]: true };
     localStorage.setItem(RES, JSON.stringify(res));
     render(<Study cert={CERTS.ccdf} bank={b} />);
-    await u.click(screen.getByRole('button', { name: 'Câu đã làm (3)' }));
+    await u.click(screen.getByRole('button', { name: 'Xem lại câu đã làm (3)' }));
     expect(screen.getByText(/Đáp án đúng:/)).toBeTruthy(); // xem câu đã làm kèm đáp án
     await u.click((await screen.findAllByRole('button', { name: 'Quay lại chọn bộ câu' }))[0]);
     expect(JSON.parse(localStorage.getItem(RES))).toEqual(res);
@@ -505,12 +507,98 @@ describe('Ôn thi: xem lại, câu chưa làm, đánh dấu', () => {
     expect(screen.getByRole('button', { name: 'Xem lại câu sai (1)' })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem(RES))[b[1].id]).toBe(true);
   });
+  it('làm lại câu đã làm: ẩn đáp án đến khi chọn; xem lại hiện cả đáp án đã chọn, kể cả sau remount', async () => {
+    const u = userEvent.setup(), b = bank(), bad = wrongKey(b[0]);
+    localStorage.setItem(SEEN, JSON.stringify([b[0].id]));
+    localStorage.setItem(RES, JSON.stringify({ [b[0].id]: true }));
+    const r = render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.click(screen.getByRole('button', { name: 'Làm lại câu đã làm (1)' }));
+    expect(screen.queryByText(/Đáp án đúng:/)).toBeNull();
+    await u.click(screen.getByText(b[0].oo[bad], { exact: false }));
+    expect(screen.getByText(/Bạn chọn:/).textContent).toContain(`Bạn chọn: ${bad}`);
+    expect(JSON.parse(localStorage.getItem(PICK))).toEqual({ [b[0].id]: [bad] });
+    await u.click(screen.getByRole('button', { name: 'Quay lại chọn bộ câu' }));
+    r.unmount();
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.click(screen.getByRole('button', { name: 'Xem lại câu sai (1)' }));
+    expect(screen.getByText(/Bạn chọn:/).textContent).toContain(`Đáp án đúng: ${b[0].a[0]} · Bạn chọn: ${bad}`);
+    expect(screen.getByText('(bạn chọn, sai)')).toBeTruthy();
+    await u.click(screen.getByText('Làm lại câu này'));
+    expect(screen.queryByText(/Đáp án đúng:/)).toBeNull();
+    await u.click(screen.getByText(b[0].oo[b[0].a[0]], { exact: false }));
+    expect(JSON.parse(localStorage.getItem(PICK))).toEqual({ [b[0].id]: b[0].a });
+    await u.click(screen.getByText('Làm lại câu này')); // câu đã đúng vẫn làm lại được
+    expect(screen.queryByText(/Đáp án đúng:/)).toBeNull();
+  });
+  it('xem lại câu chưa có hoặc lệch lựa chọn đã lưu: nói rõ, không hiện lựa chọn sai lệch', async () => {
+    const u = userEvent.setup(), b = bank();
+    localStorage.setItem(RES, JSON.stringify({ [b[0].id]: false, [b[1].id]: false }));
+    localStorage.setItem(PICK, JSON.stringify({ [b[1].id]: b[1].a }));
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    await u.click(screen.getByRole('button', { name: 'Xem lại câu sai (2)' }));
+    expect(screen.getByText(/Chưa lưu đáp án bạn chọn/)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Câu sau →' }));
+    expect(screen.getByText(/Chưa lưu đáp án bạn chọn/)).toBeTruthy();
+    expect(screen.queryByText(/Bạn chọn:/)).toBeNull();
+  });
+  it('tải lại trang khi còn lượt dở: không ghi đè kết quả mới hơn', () => {
+    const b = bank(), id = b[0].id;
+    localStorage.setItem('prep.ccdf.study.run.v1', JSON.stringify({ ids: [id], i: 0, pick: { [id]: [wrongKey(b[0])] }, done: { [id]: true } }));
+    localStorage.setItem(RES, JSON.stringify({ [id]: true }));
+    localStorage.setItem(PICK, JSON.stringify({ [id]: b[0].a }));
+    render(<Study cert={CERTS.ccdf} bank={b} />);
+    expect(JSON.parse(localStorage.getItem(RES))).toEqual({ [id]: true });
+    expect(JSON.parse(localStorage.getItem(PICK))).toEqual({ [id]: b[0].a });
+  });
+  it('câu nhiều đáp án: làm lại ở màn xem lại và trong lượt mới đều lưu kết quả và lựa chọn', async () => {
+    const u = userEvent.setup(), q = normalizeBank(questions).find((x) => x.m > 1);
+    localStorage.setItem(RES, JSON.stringify({ [q.id]: false }));
+    const { container } = render(<Study cert={CERTS.ccdf} bank={[q]} />);
+    const answer = async (ks) => {
+      for (const k of ks) await u.click(container.querySelectorAll('.opts input')[Object.keys(q.oo).indexOf(k)]);
+      await u.click(screen.getByText('Kiểm tra đáp án'));
+      return [JSON.parse(localStorage.getItem(RES)), JSON.parse(localStorage.getItem(PICK))];
+    };
+    await u.click(screen.getByRole('button', { name: 'Xem lại câu sai (1)' }));
+    await u.click(screen.getByText('Làm lại câu này'));
+    expect(await answer(q.a)).toEqual([{ [q.id]: true }, { [q.id]: q.a }]);
+    await u.click(screen.getAllByRole('button', { name: 'Quay lại chọn bộ câu' })[0]);
+    await u.click(screen.getByRole('button', { name: 'Làm lại câu đã làm (1)' }));
+    const bad = [...q.a.slice(1), wrongKey(q)];
+    expect(await answer(bad)).toEqual([{ [q.id]: false }, { [q.id]: bad }]);
+  });
   it('xem lại trống: báo rõ; kết quả riêng từng chứng chỉ', async () => {
     const u = userEvent.setup(), b = bank();
     localStorage.setItem('prep.istqb.study.result.v1', JSON.stringify({ [b[0].id]: false }));
     render(<Study cert={CERTS.ccdf} bank={b} />);
     await u.click(screen.getByRole('button', { name: 'Xem lại câu sai (0)' }));
     expect(screen.getByText(/Chưa có câu sai nào/)).toBeTruthy();
+  });
+});
+
+describe('Đồng bộ hai máy cùng mở', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  it('máy này đẩy lên không xóa hay ghi đè kết quả máy kia vừa lưu', async () => {
+    vi.useFakeTimers();
+    const RES = 'prep.ccdf.study.result.v1', item = (id) => `${RES}\u0001${id}`;
+    let server = { items: {} };
+    vi.stubGlobal('fetch', async (_, o) => {
+      if (o?.method === 'PUT') server = JSON.parse(o.body);
+      return { ok: true, json: async () => structuredClone(server) };
+    });
+    localStorage.setItem(RES, '{"q1":false}');
+    store.setCode('ABCDEF');
+    const h = renderHook(() => useSync());
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    const t = Date.now(); // máy kia: làm lại đúng q1, làm thêm q5
+    Object.assign(server.items, { [item('q1')]: { v: true, t }, [item('q5')]: { v: true, t } });
+    localStorage.setItem(RES, '{"q1":false,"q2":true}'); // máy này: làm q2
+    await act(() => vi.advanceTimersByTimeAsync(20000));
+    expect(['q1', 'q2', 'q5'].map((id) => server.items[item(id)]?.v)).toEqual([true, true, true]);
+    h.unmount();
+    renderHook(() => useSync()); // tải lại trang: kéo đủ về
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(JSON.parse(localStorage.getItem(RES))).toEqual({ q1: true, q2: true, q5: true });
   });
 });
 

@@ -19,8 +19,8 @@ export function useSync(onPulled) {
         if (!r.ok) throw new Error(r.status);
         const remote = (await r.json()).items || {};
         const merged = merge(store.meta(), remote);
-        store.setMeta(merged);
-        if (pull && apply(localStorage, merged)) cb.current?.();
+        // meta chỉ được chứa mục đã ghi vào localStorage, nếu không lần quét sau tưởng mục của máy khác đã bị xoá
+        if (pull) { store.setMeta(merged); if (apply(localStorage, merged)) cb.current?.(); }
         if (JSON.stringify(merged) !== JSON.stringify(remote)) {
           const w = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: merged }) });
           if (!w.ok) throw new Error(w.status);

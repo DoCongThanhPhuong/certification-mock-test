@@ -1,7 +1,7 @@
 // Gộp tiến độ giữa các thiết bị. Mỗi mục: "<khoá localStorage>\u0001<id>" -> {v, t}; v=null là đã xoá. Giữ bản có t mới nhất.
 const SEP = '\u0001';
 const CODE_KEY = 'prep.sync.code.v1', META_KEY = 'prep.sync.meta.v1';
-export const isSynced = (k) => /^prep\..+\.(study\.(seen|result)|exam\.history)\.v1$/.test(k) || k === 'ccdf.vocab.known.v1';
+export const isSynced = (k) => /^prep\..+\.(study\.(seen|result|pick)|exam\.history)\.v1$/.test(k) || k === 'ccdf.vocab.known.v1';
 
 // Mã 6 ký tự từ 32 ký tự không dễ nhầm (bỏ 0/O, 1/I/L): 256 chia hết 32 nên không lệch xác suất.
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

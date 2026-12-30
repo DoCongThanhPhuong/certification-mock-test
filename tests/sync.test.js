@@ -39,6 +39,11 @@ describe('đồng bộ', () => {
     expect(apply(A, all)).toBe(false);
     expect(flatten(A)).toEqual(flatten((apply(B, all), B)));
   });
+  it('đáp án đã chọn (study.pick) đồng bộ sang máy khác', () => {
+    const PICK = 'prep.ccdf.study.pick.v1', B = fakeLS();
+    apply(B, scan(fakeLS({ [PICK]: '{"q1":["A","C"]}' }), {}, 10).items);
+    expect(JSON.parse(B.d[PICK])).toEqual({ q1: ['A', 'C'] });
+  });
   it('mã đồng bộ 6 ký tự không dễ nhầm, hiển thị K7P-4XM, nhập không phân biệt hoa thường', () => {
     const c = newCode();
     expect(c).toMatch(/^[A-HJ-KM-NP-Z2-9]{6}$/);

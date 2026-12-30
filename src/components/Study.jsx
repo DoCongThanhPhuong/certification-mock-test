@@ -21,21 +21,25 @@ export default function Study({ cert, bank, onMood }) {
     } catch { return null; }
   }); // {qs, i, pick, done}
   // Lịch sử theo id câu, theo chứng chỉ; sống lâu hơn lượt ôn, "Đổi bộ câu" không xóa.
+  // PICK: id -> đáp án đã chọn lần gần nhất, để màn Xem lại so với đáp án đúng (câu làm trước khi có khóa này thì không có).
   // SEEN: id đã làm (định dạng cũ, giữ nguyên). RES: id -> đúng/sai lần gần nhất. Có trong SEEN mà thiếu trong RES = đã làm, chưa rõ đúng/sai.
-  const SEEN = `prep.${cert.id}.study.seen.v1`, RES = `prep.${cert.id}.study.result.v1`;
+  const SEEN = `prep.${cert.id}.study.seen.v1`, RES = `prep.${cert.id}.study.result.v1`, PICK = `prep.${cert.id}.study.pick.v1`;
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const [seen, setSeen] = useState(() => { const a = load(SEEN); return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []); });
   const [res, setRes] = useState(() => { const o = load(RES); return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'boolean')) : {}; });
-  useEffect(() => { // câu đã trả lời trong lượt (gồm lượt lưu từ bản cũ) vào lịch sử; chỉ chạy khi lượt đổi nên không ghi đè kết quả làm lại
+  const [picks, setPicks] = useState(() => { const o = load(PICK); return o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => Array.isArray(v))) : {}; });
+  useEffect(() => { // câu đã trả lời trong lượt (gồm lượt lưu từ bản cũ) vào lịch sử; chỉ điền câu còn thiếu vì lượt dở có thể cũ hơn kết quả đồng bộ từ máy khác
     if (!run) return;
     const got = run.qs.filter((q) => run.done[q.id]);
     if (!got.length) return;
     setSeen((s) => (got.every((q) => s.has(q.id)) ? s : new Set([...s, ...got.map((q) => q.id)])));
-    setRes((r) => ({ ...r, ...Object.fromEntries(got.map((q) => [q.id, isRight(q, run.pick[q.id])])) }));
+    setRes((r) => ({ ...Object.fromEntries(got.map((q) => [q.id, isRight(q, run.pick[q.id])])), ...r }));
+    setPicks((p) => ({ ...Object.fromEntries(got.filter((q) => run.pick[q.id]).map((q) => [q.id, run.pick[q.id]])), ...p }));
   }, [run]);
+  const record = (q, p) => { setRes((r) => ({ ...r, [q.id]: isRight(q, p) })); setPicks((o) => ({ ...o, [q.id]: p })); };
   useEffect(() => {
-    try { localStorage.setItem(SEEN, JSON.stringify([...seen])); localStorage.setItem(RES, JSON.stringify(res)); } catch { /* chế độ riêng tư: bỏ qua */ }
-  }, [SEEN, RES, seen, res]);
+    try { localStorage.setItem(SEEN, JSON.stringify([...seen])); localStorage.setItem(RES, JSON.stringify(res)); localStorage.setItem(PICK, JSON.stringify(picks)); } catch { /* chế độ riêng tư: bỏ qua */ }
+  }, [SEEN, RES, PICK, seen, res, picks]);
   const hist = (q) => (res[q.id] === true ? 'ok' : res[q.id] === false ? 'no' : seen.has(q.id) || q.id in res ? 'done' : '');
   const [rev, setRev] = useState(null); // {kind: 'wrong'|'done', qs}
   useEffect(() => {
@@ -50,7 +54,8 @@ export default function Study({ cert, bank, onMood }) {
   const sizes = [10, 20, 50, 100].filter((n) => n < pool.length);
   const fresh = pool.filter((q) => !hist(q)); // chưa làm trong bộ lọc
   const want = sizes.includes(+cfg.n) ? +cfg.n : 0; // 0 = Tất cả
-  if (rev) return <Review {...rev} hist={hist} onResult={(id, ok) => setRes((r) => ({ ...r, [id]: ok }))} vi={vi} setVi={setVi} domainName={DOMAIN_NAME} onBack={() => setRev(null)} onMood={onMood} />;
+  const redo = (qs) => { setRun({ qs: shuffle(qs), i: 0, pick: {}, done: {} }); onMood?.('study'); };
+  if (rev) return <Review {...rev} hist={hist} picks={picks} onResult={record} vi={vi} setVi={setVi} domainName={DOMAIN_NAME} onBack={() => setRev(null)} onMood={onMood} />;
   if (!run)
     return (
       <div className="stack">
@@ -91,11 +96,12 @@ export default function Study({ cert, bank, onMood }) {
         </div>
         <div className="panel">
           <h3>Xem lại</h3>
-          <p className="muted small">Xem đáp án và giải thích của câu đã làm; câu sai có thể làm lại (đáp án ẩn đến khi bạn chọn). Chỉ xem thì không đổi kết quả đã lưu.</p>
+          <p className="muted small">Làm lại: đáp án ẩn đến khi bạn chọn, kết quả mới thay kết quả cũ. Xem lại: hiện đáp án đúng, đáp án bạn đã chọn và giải thích; chỉ xem thì không đổi kết quả đã lưu.</p>
           <div className="row">
-            <button className="btn primary" disabled={!nWrong} onClick={() => { setRun({ qs: shuffle(bank.filter((q) => res[q.id] === false)), i: 0, pick: {}, done: {} }); onMood?.('study'); }}>Làm lại câu sai ({nWrong})</button>
+            <button className="btn primary" disabled={!nWrong} onClick={() => redo(bank.filter((q) => res[q.id] === false))}>Làm lại câu sai ({nWrong})</button>
+            <button className="btn" disabled={!nSeen} onClick={() => redo(bank.filter(hist))}>Làm lại câu đã làm ({nSeen})</button>
             <button className="btn" onClick={() => setRev({ kind: 'wrong', qs: bank.filter((q) => res[q.id] === false) })}>Xem lại câu sai ({nWrong})</button>
-            <button className="btn" onClick={() => setRev({ kind: 'done', qs: bank.filter(hist) })}>Câu đã làm ({nSeen})</button>
+            <button className="btn" onClick={() => setRev({ kind: 'done', qs: bank.filter(hist) })}>Xem lại câu đã làm ({nSeen})</button>
           </div>
         </div>
       </div>
@@ -109,7 +115,7 @@ export default function Study({ cert, bank, onMood }) {
     const nextPicked = pickAnswer(q, picked, k);
     const autoLock = q.m === 1;
     set({ pick: { ...pick, [q.id]: nextPicked }, ...(autoLock && { done: { ...done, [q.id]: true } }) }); // câu 1 đáp án: chấm ngay
-    if (autoLock) onMood?.(isRight(q, nextPicked) ? 'correct' : 'wrong');
+    if (autoLock) { record(q, nextPicked); onMood?.(isRight(q, nextPicked) ? 'correct' : 'wrong'); }
   };
   const nDone = qs.filter((x) => done[x.id]).length;
   const nOk = qs.filter((x) => done[x.id] && isRight(x, pick[x.id])).length;
@@ -141,6 +147,7 @@ export default function Study({ cert, bank, onMood }) {
                   disabled={picked.length !== q.m}
                   onClick={() => {
                     set({ done: { ...done, [q.id]: true } });
+                    record(q, picked);
                     onMood?.(isRight(q, picked) ? 'correct' : 'wrong');
                   }}
                 >
