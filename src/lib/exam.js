@@ -29,15 +29,17 @@ const ISTQB_DOMAINS = [
 export const SOURCES = {
   official: { name: 'ISTQB chính thức', note: 'Sample Exam A–D, syllabus v4.0 (istqb.org)' },
   astqb: { name: 'ASTQB', note: 'Sample Exam #3–#4, syllabus v4.0.1 (astqb.org)' },
+  mocktest: { name: 'Mocktest PDF', note: 'Đề luyện CTFL v4.0 trích từ mocktest1.pdf & mocktest2.pdf (đã rà soát đáp án theo syllabus v4.0)' },
   v31: { name: 'ISTQB Syllabus v3.1', note: 'Sample Exam A–C, syllabus v3.1 (istqb.org), không phải v4.0' },
   gdrive: { name: 'Ảnh Drive (sưu tầm)', note: 'Câu hỏi sưu tầm từ ảnh chụp màn hình, đáp án do AI xác định, chưa kiểm chứng' },
 };
 export const srcOf = (q) => q.sk || 'official';
 // [id, nhãn, hàm lọc]; bộ đầu tiên là mặc định.
 export const ISTQB_VIEWS = [
-  ['v4', 'Tất cả v4.0 (ISTQB chính thức + ASTQB)', (q) => !['v31', 'gdrive'].includes(srcOf(q))],
+  ['v4', 'Tất cả v4.0 (Chính thức + ASTQB + Mocktest PDF)', (q) => !['v31', 'gdrive'].includes(srcOf(q))],
   ['official', 'ISTQB chính thức A–D (v4.0)', (q) => srcOf(q) === 'official'],
   ['astqb', 'ASTQB Sample #3–#4 (v4.0.1)', (q) => srcOf(q) === 'astqb'],
+  ['mocktest', 'Mocktest PDF (CTFL v4.0)', (q) => srcOf(q) === 'mocktest'],
   ['v31', 'ISTQB đề mẫu A–C — Syllabus v3.1 (bộ riêng)', (q) => srcOf(q) === 'v31'],
   ['gdrive', 'Ảnh Drive (sưu tầm) — đáp án do AI xác định (bộ riêng)', (q) => srcOf(q) === 'gdrive'],
 ];

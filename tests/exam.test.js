@@ -8,6 +8,8 @@ import extra from '../src/data/extra.json';
 import extraVi from '../src/data/extra-vi.json';
 import gdrive from '../src/data/gdrive.json';
 import gdriveVi from '../src/data/gdrive-vi.json';
+import mocktest from '../src/data/mocktest.json';
+import mocktestVi from '../src/data/mocktest-vi.json';
 import vocab from '../src/data/vocab.json';
 import { makeChoices, shortMeaning } from '../src/lib/vocab.js';
 
@@ -167,7 +169,7 @@ describe('chuẩn hóa 100% câu hỏi (CCDF + ISTQB)', () => {
 
   it('100% câu ISTQB không còn bảng vỡ cột bằng khoảng trắng, không còn code fence hở và mọi bảng pipe đều đủ cột', () => {
     const stripCode = (t) => t.replace(/```[\s\S]*?```/g, '');
-    for (const q of istqbNorm) {
+    for (const q of [...istqbNorm, ...normalizeBank(mocktest, mocktestVi)]) {
       for (const [lang, text] of [['EN', q.so], ['VI', q.s]]) {
         expect((text.match(/```/g) || []).length % 2, `${q.id} ${lang} fence`).toBe(0);
         expect(/\S {3,}\S/.test(stripCode(text)), `${q.id} ${lang} multi-space`).toBe(false);
@@ -245,5 +247,23 @@ describe('bộ ảnh Drive (sưu tầm)', () => {
     for (const q of gdrive) expect(q.a.length === 1 && q.a[0] in q.oo && CERTS.istqb.domainName[q.d], q.id).toBeTruthy();
     expect(bank.some(ISTQB_VIEWS[0][2])).toBe(false);
     expect(bank.every(ISTQB_VIEWS.find(([id]) => id === 'gdrive')[2])).toBe(true);
+  });
+});
+
+describe('bộ Mocktest PDF (CTFL v4.0)', () => {
+  const all = [...istqb, ...extra, ...gdrive, ...mocktest];
+  it('id không trùng, đủ bản dịch, giải thích khớp đáp án, dựng được đề 40 câu và nằm trong bộ v4.0', () => {
+    expect(new Set(all.map((q) => q.id)).size).toBe(all.length);
+    expect(Object.keys(mocktestVi).sort()).toEqual(mocktest.map((q) => q.id).sort());
+    const bank = normalizeBank(mocktest, mocktestVi);
+    expect(bank.every((q) => !q.ai && q.sk === 'mocktest' && q.s && Object.keys(q.o).length === 4)).toBe(true);
+    for (const q of mocktest) {
+      expect(q.a.length === q.m && q.a.every((k) => k in q.oo) && CERTS.istqb.domainName[q.d], q.id).toBeTruthy();
+      expect(q.mn.startsWith(`${q.a[0]} is correct`) && mocktestVi[q.id].mn.startsWith(`${q.a[0]} đúng`), q.id).toBe(true);
+      expect(Object.keys(mocktestVi[q.id].o).sort(), q.id).toEqual(Object.keys(q.oo).sort());
+    }
+    expect(buildExam(bank, CERTS.istqb.domains)).toHaveLength(40);
+    expect(bank.every(ISTQB_VIEWS[0][2])).toBe(true);
+    expect(bank.every(ISTQB_VIEWS.find(([id]) => id === 'mocktest')[2])).toBe(true);
   });
 });

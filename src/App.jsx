@@ -18,7 +18,7 @@ const tabsOf = (c) => TABS.filter(([id]) => id !== 'vocab' || c.vocab); // từ 
 const LOADERS = {
   questions: () => import('./data/questions.json').then((m) => normalizeBank(m.default)),
   vocab: () => import('./data/vocab.json').then((m) => m.default),
-  istqb: () => Promise.all([import('./data/istqb.json'), import('./data/istqb-vi.json'), import('./data/extra.json'), import('./data/extra-vi.json'), import('./data/gdrive.json'), import('./data/gdrive-vi.json')]).then(([q, vi, x, xvi, g, gvi]) => [...normalizeBank(q.default, vi.default), ...normalizeBank(x.default, xvi.default), ...normalizeBank(g.default, gvi.default)]),
+  istqb: () => Promise.all([import('./data/istqb.json'), import('./data/istqb-vi.json'), import('./data/extra.json'), import('./data/extra-vi.json'), import('./data/mocktest.json'), import('./data/mocktest-vi.json'), import('./data/gdrive.json'), import('./data/gdrive-vi.json')]).then(([q, vi, x, xvi, m, mvi, g, gvi]) => [...normalizeBank(q.default, vi.default), ...normalizeBank(x.default, xvi.default), ...normalizeBank(m.default, mvi.default), ...normalizeBank(g.default, gvi.default)]),
 };
 const needOf = (cert, tab) => (cert.soon ? null : cert.id === 'istqb' ? 'istqb' : tab === 'vocab' ? 'vocab' : 'questions');
 

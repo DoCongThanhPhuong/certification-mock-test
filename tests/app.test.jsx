@@ -623,14 +623,15 @@ describe('Chứng chỉ chưa có đề và nạp dữ liệu', () => {
 });
 
 describe('chọn nguồn đề ISTQB', () => {
-  it('mặc định là bộ v4.0 (225 câu), chọn bộ v3.1 thì chỉ có câu v3.1 và thẻ câu hỏi ghi nguồn', async () => {
+  it('mặc định là bộ v4.0 (375 câu), chọn bộ v3.1 thì chỉ có câu v3.1 và thẻ câu hỏi ghi nguồn', async () => {
     const u = userEvent.setup();
     render(<App />);
     await screen.findByLabelText('Thi thử', { selector: 'section' });
     await u.click(screen.getByRole('button', { name: 'ISTQB' }));
     const sel = await screen.findByLabelText('Nguồn đề ISTQB');
     expect(sel.value).toBe('v4');
-    expect(within(sel).getByText(/Tất cả v4.0.*225 câu/)).toBeTruthy();
+    expect(within(sel).getByText(/Tất cả v4.0.*375 câu/)).toBeTruthy();
+    expect(within(sel).getByText(/Mocktest PDF.*\(150 câu\)/)).toBeTruthy();
     expect(within(sel).getByText(/Ảnh Drive.*\(\d+ câu\)/)).toBeTruthy();
     await u.selectOptions(sel, 'v31');
     const study = screen.getByLabelText('ISTQB Ôn thi', { selector: 'section' });
